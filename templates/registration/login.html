@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block main_class %}page narrow{% endblock %}
+{% block content %}
+<div class="card-panel login">
+  <h1>Deck Builder</h1>
+  <form method="post">
+    {% csrf_token %}
+    {% if form.errors %}<p class="error">That username and password didn't match.</p>{% endif %}
+    <label>Username {{ form.username }}</label>
+    <label>Password {{ form.password }}</label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn primary" type="submit">Log in</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}{{ card.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'cards:search' %}">Cards</a> ›</p>
+<article class="carddetail">
+  <div class="art">
+    {% if printing %}
+      {% card_img printing "normal" 0 as src0 %}
+      <img src="{{ src0 }}" alt="{{ card.name }}" width="488" height="680">
+      {% if printing.face_count > 1 %}
+        {% card_img printing "normal" 1 as src1 %}
+        <img src="{{ src1 }}" alt="{{ card.name }} (back face)" width="488" height="680" loading="lazy">
+      {% endif %}
+    {% endif %}
+  </div>
+  <div class="info">
+    <h1>{{ card.name }} <span class="cost">{{ card.mana_cost|mana }}</span></h1>
+    <p class="typeline">{{ card.type_line }}{% if card.power or card.toughness %} · {{ card.power }}/{{ card.toughness }}{% endif %}{% if card.loyalty %} · Loyalty {{ card.loyalty }}{% endif %}</p>
+    <div class="oracle">{{ card.oracle_text|rules }}</div>
+    <p class="meta">
+      Mana value {{ card.mana_value|floatformat:"-2" }} · Color identity <span class="cost">{% for c in card.color_identity %}{% with "{"|add:c|add:"}" as sym %}{{ sym|mana }}{% endwith %}{% empty %}colorless{% endfor %}</span>
+      {% if card.is_game_changer %}<br><span class="badge gc">Game Changer</span>{% endif %}
+      {% if card.is_reserved %}<span class="badge">Reserved List</span>{% endif %}
+    </p>
+
+    <section>
+      <h2>You own</h2>
+      {% if owned %}
+      <p><strong>{{ owned_total }}</strong> cop{{ owned_total|pluralize:"y,ies" }}</p>
+      <ul class="plain">{% for o in owned %}<li>{{ o.quantity }}× {{ o.printing.set_code|upper }} #{{ o.printing.collector_number }} · {{ o.get_condition_display }}{% if o.finish != "nonfoil" %} · {{ o.get_finish_display }}{% endif %}{% if o.location %} · {{ o.location }}{% endif %}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">None yet. Collection import arrives in the next phase.</p>{% endif %}
+      {% if decks %}<p>In decks: {% for s in decks %}{{ s.deck.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    </section>
+
+    <section>
+      <h2>Legality</h2>
+      <ul class="legal">
+        {% for profile, status in formats %}
+        <li class="lg-{{ status }}"><span>{{ profile.name }}</span><strong>{{ status|cut:"_"|title }}</strong></li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    {% if tags %}
+    <section>
+      <h2>Tags</h2>
+      <p class="tags">{% for t in tags %}<a class="tag" href="{% url 'cards:search' %}?tag={{ t.slug }}" title="{{ t.description }}">{{ t.slug }}</a>{% endfor %}</p>
+    </section>
+    {% endif %}
+  </div>
+</article>
+
+<section>
+  <h2>Printings and prices</h2>
+  <p class="muted small">Retail prices from Scryfall{% if printing.prices_as_of %}, as of {{ printing.prices_as_of|date:"M j, Y" }}{% endif %}. Cash (buylist) prices come in a later phase.</p>
+  <div class="tablewrap">
+  <table class="printings">
+    <thead><tr><th>Set</th><th>#</th><th class="hide-sm">Rarity</th><th class="hide-sm">Released</th><th class="num">Price</th><th class="num">Foil</th></tr></thead>
+    <tbody>
+    {% for p in printings %}
+      <tr>
+        <td><a href="{% card_img p 'large' 0 %}" target="_blank" rel="noopener">{{ p.set_name }}</a> <span class="muted">{{ p.set_code|upper }}</span></td>
+        <td>{{ p.collector_number }}</td>
+        <td class="hide-sm">{{ p.get_rarity_display }}</td>
+        <td class="hide-sm">{{ p.released_at|date:"Y-m-d" }}</td>
+        <td class="num">{{ p.price_retail|usd }}</td>
+        <td class="num">{% if p.price_retail_foil is not None %}{{ p.price_retail_foil|usd }}{% elif p.price_retail_etched is not None %}{{ p.price_retail_etched|usd }} <span class="muted">etched</span>{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

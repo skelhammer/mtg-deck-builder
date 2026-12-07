@@ -1,0 +1,37 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Deck Builder{% endblock %} · MTG Deck Builder</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='3' width='20' height='26' rx='3' fill='%23845ef7'/><rect x='9' y='6' width='14' height='10' rx='1' fill='%23fff' opacity='.85'/></svg>">
+</head>
+<body>
+  {% if user.is_authenticated %}
+  <header class="topbar">
+    <a class="brand" href="{% url 'home' %}">Deck Builder</a>
+    <nav>
+      {% url 'cards:search' as search_url %}{% url 'cards:settings' as settings_url %}
+      <a href="{{ search_url }}"{% if request.path == search_url %} aria-current="page"{% endif %}>Cards</a>
+      <a href="{{ settings_url }}"{% if request.path == settings_url %} aria-current="page"{% endif %}>Settings</a>
+      <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="linklike" type="submit">Log out</button></form>
+    </nav>
+  </header>
+  {% endif %}
+  <main class="{% block main_class %}page{% endblock %}">
+    {% if messages %}
+    <ul class="messages">{% for m in messages %}<li class="msg msg-{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  {% if user.is_authenticated %}
+  <footer class="foot">
+    {% if last_sync_at %}Card data and prices as of {{ last_sync_at|date:"M j, Y H:i" }}{% else %}Card data not synced yet{% endif %}
+    · Card data from <a href="https://scryfall.com">Scryfall</a>
+  </footer>
+  {% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

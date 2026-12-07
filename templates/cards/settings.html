@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+
+<section class="card-panel">
+  <h2>Card data</h2>
+  <p>Cards, printings, legality, retail prices and tags come from Scryfall's daily bulk files. Sync whenever you like, for example after a new set releases. Prices are a day old at most when you sync.</p>
+  <dl class="facts">
+    <dt>Cards</dt><dd>{{ card_count }}</dd>
+    <dt>Printings</dt><dd>{{ printing_count }}</dd>
+    <dt>Card tags</dt><dd>{{ tagging_count }}</dd>
+    <dt>Last synced</dt><dd>{% if last_sync_at %}{{ last_sync_at|date:"M j, Y H:i" }}{% else %}never{% endif %}</dd>
+  </dl>
+  <div id="sync-status" class="status {% if running %}is-running{% endif %}" aria-live="polite">
+    {% if running %}<span class="spinner" aria-hidden="true"></span> {{ running.message|default:"Starting" }}{% endif %}
+  </div>
+  <form method="post" action="{% url 'cards:sync' %}" class="row">
+    {% csrf_token %}
+    <button class="btn primary" type="submit" {% if running %}disabled{% endif %}>Sync card data</button>
+    <label class="check small"><input type="checkbox" name="force" value="1"> Re-import even if unchanged</label>
+  </form>
+</section>
+
+<section>
+  <h2>Recent syncs</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Started</th><th>Status</th><th>Result</th></tr></thead>
+    <tbody>
+    {% for log in logs %}
+      <tr><td>{{ log.started_at|date:"M j, H:i" }}</td><td><span class="badge st-{{ log.status }}">{{ log.get_status_display }}</span></td><td>{{ log.message }}</td></tr>
+    {% empty %}
+      <tr><td colspan="3" class="muted">No syncs yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if running %}
+<script>
+  // Poll while a sync runs, then reload to show the new counts.
+  (function poll() {
+    fetch("{% url 'cards:sync_status' %}", {credentials: "same-origin"})
+      .then(r => r.json())
+      .then(s => {
+        if (s.status === "running") {
+          document.getElementById("sync-status").lastChild.textContent = " " + (s.message || "Working");
+          setTimeout(poll, 1500);
+        } else {
+          location.reload();
+        }
+      })
+      .catch(() => setTimeout(poll, 5000));
+  })();
+</script>
+{% endif %}
+{% endblock %}

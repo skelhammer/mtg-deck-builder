@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Cards{% endblock %}
+{% block content %}
+<h1>Cards</h1>
+<form method="get" class="searchform" role="search">
+  <div class="row main">
+    <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Card name" aria-label="Card name">
+    <button class="btn primary" type="submit">Search</button>
+  </div>
+  <details class="filters" {% if form.is_bound and form.has_changed %}open{% endif %}>
+    <summary>Filters</summary>
+    <div class="grid-fields">
+      <label>{{ form.text.label }}<input type="text" name="text" value="{{ form.text.value|default:'' }}" placeholder="e.g. draw a card"></label>
+      <label>{{ form.type.label }}<input type="text" name="type" value="{{ form.type.value|default:'' }}" placeholder="e.g. legendary creature"></label>
+      <label>{{ form.tag.label }}
+        <input type="text" name="tag" list="tag-options" value="{{ form.tag.value|default:'' }}" placeholder="e.g. ramp, board-wipe">
+        {% if form.tag.errors %}<span class="error">{{ form.tag.errors.0 }}</span>{% endif %}
+      </label>
+      <label>{{ form.format.label|default:"Format" }}{{ form.format }}</label>
+      <fieldset class="mv">
+        <legend>Mana value</legend>
+        <input type="number" name="mv_min" min="0" step="1" value="{{ form.mv_min.value|default:'' }}" aria-label="Minimum mana value" placeholder="from">
+        <span>to</span>
+        <input type="number" name="mv_max" min="0" step="1" value="{{ form.mv_max.value|default:'' }}" aria-label="Maximum mana value" placeholder="to">
+      </fieldset>
+      <label>{{ form.max_price.label }}<input type="number" name="max_price" min="0" step="0.01" value="{{ form.max_price.value|default:'' }}" placeholder="any"></label>
+      <fieldset class="colors">
+        <legend>Color identity within</legend>
+        {% for value, label in form.colors.field.choices %}
+        <label class="pip-check" title="{{ label }}"><input type="checkbox" name="colors" value="{{ value }}" {% if value in form.colors.value %}checked{% endif %}><abbr class="ms ms-{{ value|lower }}">{{ value }}</abbr></label>
+        {% endfor %}
+      </fieldset>
+      <label class="check">{{ form.commander }} {{ form.commander.label }}</label>
+      <label class="check">{{ form.game_changer }} {{ form.game_changer.label }}</label>
+      <label>Sort by{{ form.sort }}</label>
+    </div>
+  </details>
+  <datalist id="tag-options">{% for t in tag_options %}<option value="{{ t }}">{% endfor %}</datalist>
+  <input type="hidden" name="view" value="{{ view }}">
+</form>
+
+{% if page %}
+<div class="results-head">
+  <span>{{ page.paginator.count }} card{{ page.paginator.count|pluralize }}</span>
+  <span class="toggle">
+    <a href="?{{ query }}&view=grid" {% if view == "grid" %}aria-current="true"{% endif %}>Images</a>
+    <a href="?{{ query }}&view=list" {% if view == "list" %}aria-current="true"{% endif %}>List</a>
+  </span>
+</div>
+{% if view == "list" %}
+<table class="cardlist">
+  <thead><tr><th>Name</th><th>Cost</th><th class="hide-sm">Type</th><th class="num">Price</th></tr></thead>
+  <tbody>
+  {% for card in page %}
+    <tr>
+      <td><a href="{% url 'cards:detail' card.pk %}">{{ card.name }}</a>{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}</td>
+      <td class="cost">{{ card.mana_cost|mana }}</td>
+      <td class="hide-sm">{{ card.type_line }}</td>
+      <td class="num">{{ card.cheapest|usd }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<ul class="cardgrid">
+  {% for card in page %}
+  <li>
+    <a href="{% url 'cards:detail' card.pk %}" title="{{ card.name }}">
+      {% card_img card.default_printing "normal" as src %}
+      {% if src %}<img src="{{ src }}" alt="{{ card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ card.name }}</span>{% endif %}
+    </a>
+    <span class="cap">{{ card.cheapest|usd }}{% if card.is_game_changer %} · <span class="badge gc">GC</span>{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% include "partials/pager.html" %}
+{% elif form.is_bound and form.is_valid %}
+<p class="muted">Enter a name or pick a filter.</p>
+{% elif not form.is_bound %}
+<p class="muted">Search every Magic card. Use the filters for color identity, tags like <a href="?tag=ramp&format=commander">ramp</a> or <a href="?tag=board-wipe&format=commander">board-wipe</a>, and price.</p>
+{% endif %}
+{% endblock %}

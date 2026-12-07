@@ -1,0 +1,162 @@
+"""Card knowledge synced from Scryfall's bulk data. Nothing here is edited by hand."""
+
+from django.contrib.postgres.fields import ArrayField
+from django.contrib.postgres.indexes import GinIndex
+from django.db import models
+
+COLORS = ["W", "U", "B", "R", "G"]
+
+
+class Card(models.Model):
+    """One row per unique card (Scryfall Oracle ID), independent of printing."""
+
+    oracle_id = models.UUIDField(primary_key=True)
+    name = models.CharField(max_length=300, db_index=True)
+    layout = models.CharField(max_length=40)
+    mana_cost = models.CharField(max_length=100, blank=True)
+    # Wide enough for joke cards (Gleemax is 1,000,000) and half-mana Un-cards.
+    mana_value = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    type_line = models.CharField(max_length=300, blank=True)
+    oracle_text = models.TextField(blank=True)
+    colors = ArrayField(models.CharField(max_length=1), default=list, blank=True)
+    color_identity = ArrayField(models.CharField(max_length=1), default=list, blank=True)
+    keywords = ArrayField(models.CharField(max_length=100), default=list, blank=True)
+    produced_mana = ArrayField(models.CharField(max_length=2), default=list, blank=True)
+    power = models.CharField(max_length=10, blank=True)
+    toughness = models.CharField(max_length=10, blank=True)
+    loyalty = models.CharField(max_length=10, blank=True)
+    legalities = models.JSONField(default=dict)
+    is_game_changer = models.BooleanField(default=False)
+    is_reserved = models.BooleanField(default=False)
+    edhrec_rank = models.PositiveIntegerField(null=True, blank=True)
+    # Per-face text and costs for double-faced, split and adventure cards.
+    card_faces = models.JSONField(default=list, blank=True)
+    # Earliest paper printing; used for "new since I stopped" suggestions.
+    first_released_at = models.DateField(null=True, blank=True)
+    # The printing Scryfall picked as representative, for images in search results.
+    default_printing = models.ForeignKey(
+        "Printing", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    tags = models.ManyToManyField("OracleTag", through="CardTag", related_name="cards")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        indexes = [
+            GinIndex(name="card_name_trgm", fields=["name"], opclasses=["gin_trgm_ops"]),
+            GinIndex(fields=["color_identity"], name="card_identity_gin"),
+            GinIndex(fields=["legalities"], name="card_legalities_gin"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def legality(self, format_key):
+        return self.legalities.get(format_key, "not_legal")
+
+    @property
+    def is_basic_land(self):
+        return self.type_line.startswith("Basic ") or "— Basic" in self.type_line
+
+    @property
+    def identity_display(self):
+        return "".join(c for c in COLORS if c in self.color_identity) or "C"
+
+
+class Printing(models.Model):
+    """One row per paper printing. Prices are per printing."""
+
+    class Rarity(models.TextChoices):
+        COMMON = "common"
+        UNCOMMON = "uncommon"
+        RARE = "rare"
+        MYTHIC = "mythic"
+        SPECIAL = "special"
+        BONUS = "bonus"
+
+    scryfall_id = models.UUIDField(primary_key=True)
+    card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name="printings")
+    set_code = models.CharField(max_length=10, db_index=True)
+    set_name = models.CharField(max_length=200)
+    collector_number = models.CharField(max_length=20)
+    lang = models.CharField(max_length=5, default="en")
+    rarity = models.CharField(max_length=10, choices=Rarity.choices)
+    released_at = models.DateField(null=True, blank=True)
+    finishes = ArrayField(models.CharField(max_length=10), default=list, blank=True)
+    promo = models.BooleanField(default=False)
+    # Image URLs per face: [{"small": ..., "normal": ..., "large": ...}, ...]
+    images = models.JSONField(default=list, blank=True)
+    price_retail = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    price_retail_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    price_retail_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    # Cash (buylist) prices arrive with the MTGJSON sync in a later phase.
+    price_buylist = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    price_buylist_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    prices_as_of = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-released_at", "set_code", "collector_number"]
+        indexes = [models.Index(fields=["set_code", "collector_number"], name="printing_set_number")]
+
+    def __str__(self):
+        return f"{self.card.name} ({self.set_code.upper()} {self.collector_number})"
+
+    def image_url(self, size="normal", face=0):
+        try:
+            return self.images[face][size]
+        except (IndexError, KeyError, TypeError):
+            return None
+
+    @property
+    def face_count(self):
+        return len(self.images or [])
+
+
+class OracleTag(models.Model):
+    """A Scryfall Tagger oracle tag (e.g. ramp, board-wipe), with its hierarchy."""
+
+    id = models.UUIDField(primary_key=True)
+    slug = models.CharField(max_length=200, unique=True)
+    label = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    aliases = ArrayField(models.CharField(max_length=200), default=list, blank=True)
+    parents = models.ManyToManyField("self", symmetrical=False, related_name="children", blank=True)
+
+    class Meta:
+        ordering = ["slug"]
+        indexes = [GinIndex(fields=["aliases"], name="oracletag_aliases_gin")]
+
+    def __str__(self):
+        return self.slug
+
+
+class CardTag(models.Model):
+    card = models.ForeignKey(Card, on_delete=models.CASCADE)
+    tag = models.ForeignKey(OracleTag, on_delete=models.CASCADE)
+    weight = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["card", "tag"], name="cardtag_unique")]
+
+
+class SyncLog(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = "running"
+        SUCCESS = "success"
+        FAILED = "failed"
+
+    source = models.CharField(max_length=40)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.RUNNING)
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    rows_changed = models.PositiveIntegerField(default=0)
+    # Short human-readable progress or error line shown on the Settings page.
+    message = models.TextField(blank=True)
+    # updated_at of each bulk file used, so an unchanged file can be skipped next time.
+    source_versions = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+
+    def __str__(self):
+        return f"{self.source} {self.status} {self.started_at:%Y-%m-%d %H:%M}"

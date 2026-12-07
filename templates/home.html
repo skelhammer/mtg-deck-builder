@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1>Deck Builder</h1>
+<form class="bigsearch" action="{% url 'cards:search' %}" method="get" role="search">
+  <input type="search" name="q" placeholder="Search any card by name" aria-label="Card name" autofocus>
+  <button class="btn primary" type="submit">Search</button>
+</form>
+<div class="stats">
+  <div class="stat"><span class="num">{{ card_count|default:0 }}</span><span class="lbl">cards known</span></div>
+  <div class="stat"><span class="num">{{ printing_count|default:0 }}</span><span class="lbl">printings</span></div>
+  <div class="stat"><span class="num">{{ owned_count }}</span><span class="lbl">cards owned</span></div>
+</div>
+{% if running %}
+<p class="notice">A card data sync is running: {{ running.message }}. <a href="{% url 'cards:settings' %}">See progress</a></p>
+{% elif not card_count %}
+<p class="notice">No card data yet. Go to <a href="{% url 'cards:settings' %}">Settings</a> and press <strong>Sync card data</strong>.</p>
+{% endif %}
+{% endblock %}

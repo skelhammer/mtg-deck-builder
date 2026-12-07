@@ -1,0 +1,135 @@
+from django.contrib import messages
+from django.core.paginator import Paginator
+from django.db.models import Sum
+from django.http import FileResponse, Http404, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.cache import patch_cache_control
+from django.views.decorators.http import require_POST
+
+from collection.models import FormatProfile, OwnedCopy
+
+from . import images
+from .models import Card, CardTag, OracleTag, Printing, SyncLog
+from .search import CardSearchForm, popular_tags, search_cards
+from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
+
+PAGE_SIZE = 60
+
+
+def home(request):
+    return render(
+        request,
+        "home.html",
+        {
+            "card_count": Card.objects.count(),
+            "printing_count": Printing.objects.count(),
+            "owned_count": OwnedCopy.objects.filter(owner=request.user).aggregate(n=Sum("quantity"))["n"] or 0,
+            "running": running_sync(),
+        },
+    )
+
+
+def search(request):
+    form = CardSearchForm(request.GET or None)
+    page = None
+    if form.is_bound and form.is_valid() and form.has_criteria():
+        paginator = Paginator(search_cards(form.cleaned_data), PAGE_SIZE)
+        page = paginator.get_page(request.GET.get("page"))
+    query = request.GET.copy()
+    query.pop("page", None)
+    return render(
+        request,
+        "cards/search.html",
+        {
+            "form": form,
+            "page": page,
+            "query": query.urlencode(),
+            "view": "list" if request.GET.get("view") == "list" else "grid",
+            "tag_options": popular_tags(),
+        },
+    )
+
+
+def detail(request, oracle_id):
+    card = get_object_or_404(Card.objects.select_related("default_printing"), pk=oracle_id)
+    printings = list(card.printings.order_by("-released_at", "set_code"))
+    owned = (
+        OwnedCopy.objects.filter(owner=request.user, printing__card=card)
+        .select_related("printing")
+        .order_by("printing__set_code")
+    )
+    formats = [
+        (profile, card.legality(profile.legality_key))
+        for profile in FormatProfile.objects.all()
+    ]
+    tags = OracleTag.objects.filter(cardtag__card=card).order_by("slug")
+    return render(
+        request,
+        "cards/detail.html",
+        {
+            "card": card,
+            "printing": card.default_printing or (printings[0] if printings else None),
+            "printings": printings,
+            "owned": owned,
+            "owned_total": sum(o.quantity for o in owned),
+            "formats": formats,
+            "tags": tags,
+            "decks": card.deck_slots.filter(deck__owner=request.user).select_related("deck"),
+        },
+    )
+
+
+SIZES = {"small", "normal", "large"}
+
+
+def image(request, scryfall_id, size, face):
+    if size not in SIZES:
+        raise Http404
+    printing = get_object_or_404(Printing, pk=scryfall_id)
+    path = images.get_image(printing, size, face)
+    if path is None:
+        url = printing.image_url(size, face)
+        if url:
+            return redirect(url)  # online but uncached fetch failed: let the browser try
+        raise Http404("No image")
+    response = FileResponse(path.open("rb"), content_type="image/jpeg")
+    patch_cache_control(response, private=True, max_age=60 * 60 * 24 * 30)
+    return response
+
+
+def data_settings(request):
+    return render(
+        request,
+        "cards/settings.html",
+        {
+            "running": running_sync(),
+            "logs": SyncLog.objects.all()[:10],
+            "card_count": Card.objects.count(),
+            "printing_count": Printing.objects.count(),
+            "tagging_count": CardTag.objects.count(),
+        },
+    )
+
+
+@require_POST
+def start_sync(request):
+    try:
+        start_sync_in_background(force=bool(request.POST.get("force")))
+        messages.info(request, "Sync started. This page updates as it runs.")
+    except SyncAlreadyRunning:
+        messages.warning(request, "A sync is already running.")
+    return redirect("cards:settings")
+
+
+def sync_status(request):
+    current = running_sync() or SyncLog.objects.first()
+    if current is None:
+        return JsonResponse({"status": "none"})
+    return JsonResponse(
+        {
+            "status": current.status,
+            "message": current.message,
+            "started_at": current.started_at.isoformat(),
+            "finished_at": current.finished_at.isoformat() if current.finished_at else None,
+        }
+    )
