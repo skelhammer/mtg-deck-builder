@@ -2,7 +2,7 @@
 
 A self-hosted Commander deck builder that knows every Magic: The Gathering card, tracks the cards you own, and (in later phases) checks legality and suggests budget upgrades that fit each deck. It runs on your own computer, works offline after a sync, and costs nothing to operate: all card data comes from free bulk downloads.
 
-> Status: **Phase 1 of 6** (foundation). Card data sync, card search and card pages work. Collection import, decks, legality checks, pricing and suggestions come next. See [Roadmap](#roadmap).
+> Status: **Phase 1 of 6** (foundation). Card data sync, card search and card pages work. Collection import, decks, legality checks, pricing and suggestions come next. See [Roadmap](#roadmap), and [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and the design decisions.
 
 ## Features so far
 
@@ -63,7 +63,7 @@ Tests use small made-up card data and a fake Scryfall, so they run offline.
 | [MTGJSON](https://mtgjson.com/) (planned) | Cash (buylist) prices |
 | [Commander Spellbook](https://commanderspellbook.com/) (planned) | Combos and bracket estimates |
 
-The app identifies itself to Scryfall with a User-Agent, uses bulk files instead of thousands of API calls, and caches images locally, in line with [Scryfall's API guidelines](https://scryfall.com/docs/api). Scryfall prices are updated about once a day, so every price is shown with its sync date.
+Downloaded data stays on your machine: bulk files and cached images go in `data/`, which is gitignored, and this repository never contains Scryfall or MTGJSON data. The app identifies itself to Scryfall with a User-Agent, uses bulk files instead of thousands of API calls, and caches images locally, in line with [Scryfall's API guidelines](https://scryfall.com/docs/api). Scryfall prices are updated about once a day, so every price is shown with its sync date.
 
 This project is unofficial Fan Content permitted under the Wizards of the Coast [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy). It is not approved or endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card data and images are provided by Scryfall; this project is not produced by or endorsed by Scryfall.
 
@@ -75,3 +75,7 @@ This project is unofficial Fan Content permitted under the Wizards of the Coast 
 4. **Pricing and selling**: MTGJSON cash prices, condition discounts, sell / hunt / buy lists, CSV export.
 5. **Analysis**: deck stats, themes from tags, Commander Spellbook combos and bracket estimate.
 6. **Suggestions**: budget-filtered, bracket-aware upgrades labeled owned / new / buy, each with a proposed cut; keep list.
+
+## License
+
+[MIT](LICENSE). Card data, prices and images belong to their providers and are not covered by this license.

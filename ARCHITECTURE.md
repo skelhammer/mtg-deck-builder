@@ -1,0 +1,180 @@
+# Architecture
+
+How the MTG Deck Builder is put together, the decisions behind it, and the rules later phases must follow. The [README](README.md) covers setup; this file covers design.
+
+## Goals
+
+A personal Commander deck builder for casual play that:
+
+1. Holds a whole collection and every deck, with quantities and condition.
+2. Checks every deck for legality (Commander first; Standard for deck checks only).
+3. Suggests synergy upgrades within a budget, preferring cards already owned, then cheap cards printed after the collection's newest card.
+4. Shows which spare cards are worth selling, at online and cash prices.
+
+Out of scope: paid APIs (including LLM APIs), hosting on a public server, competitive play.
+
+## Decisions
+
+| Area | Decision |
+| --- | --- |
+| Where it runs | A local web app on the owner's computer, opened in a browser. Reachable from a phone on the same home network. |
+| Stack | Python 3.15, Django 6.1, PostgreSQL 18. Plain Django templates and one responsive stylesheet; no front-end framework. |
+| Cost | $0. Only free data downloads. Suggestions are rule-based, not AI. |
+| Card data refresh | Manual: a **Sync card data** button (or `manage.py sync_cards`), pressed after a set release or before pricing decisions. |
+| Offline | Everything works offline except sync, first-time image loads, and Commander Spellbook lookups (cached per deck). |
+| Users | Login required on every page from day one. Collection and deck rows carry an `owner`, so a second player can get an account without a schema change. |
+| Formats | Rules live in `FormatProfile` rows, so Standard is a profile, not a rewrite. |
+| Hard-coding | Never hard-code legality, ban lists, or the Game Changer list: read them from synced data. Bracket limits are settings, not code. |
+| Screens | Laptop first; card lookup, deck view and import are designed for phone from the start. |
+| Versions | Track the newest releases of Python, Django, PostgreSQL and dependencies. |
+
+## Layout
+
+```
+config/       settings (all secrets and machine-specific values from .env), root URLs
+accounts/     custom User model
+cards/        card knowledge: models, Scryfall client, sync, search, card pages, image cache
+collection/   ownership and decks: FormatProfile, OwnedCopy, Deck, DeckSlot
+templates/    base layout and pages
+static/css/   app.css (light and dark, phone breakpoints)
+data/         (gitignored) downloaded bulk files and cached images
+```
+
+## Data sources
+
+| Source | Provides | How it is used |
+| --- | --- | --- |
+| [Scryfall bulk data](https://scryfall.com/docs/api/bulk-data) | Oracle Cards (one per card), Default Cards (every printing), Oracle Tags (Tagger tags with hierarchy) | Downloaded on sync as gzipped JSON Lines and upserted into Postgres. Supplies text, types, mana value, color identity, legalities, the `game_changer` flag, rarity, images and daily retail prices. |
+| [MTGJSON](https://mtgjson.com/downloads/all-files/) | Buylist (cash) and retail prices per provider | Phase 4: downloaded on sync for cash prices. Expect gaps for cheap cards. |
+| [Commander Spellbook](https://commanderspellbook.com/) | Combos present and one card away; bracket estimate | Phase 5: called during deck analysis, results cached per deck. |
+
+Rules for these sources:
+
+- Send a User-Agent naming the app and its repository (never a personal email) and an Accept header. Stay under Scryfall's [rate limits](https://scryfall.com/docs/api/rate-limits); the bulk files make per-card API calls unnecessary.
+- Scryfall prices are about a day old. Show the sync date next to prices.
+- Scryfall's terms require adding value rather than republishing their data. A personal collection and deck analyzer does; the repository never contains Scryfall data.
+
+## Sync
+
+```mermaid
+flowchart LR
+    idx[Scryfall bulk-data index] -->|updated_at unchanged| skip[Already up to date]
+    idx -->|changed or --force| dl[Download 3 files to data/scryfall]
+    dl --> oc[Oracle Cards -> Card upsert]
+    oc --> dc[Default Cards -> Printing upsert, paper only]
+    dc --> link[Drop cards with no paper printing; set first release date and default printing]
+    link --> tags[Oracle Tags -> replace OracleTag, parents, CardTag in one transaction]
+```
+
+- `cards/sync.py` runs the pipeline; the Settings button starts it on a background thread and the page polls `/cards/settings/sync/status/`. A process lock plus a `running` `SyncLog` row prevent two syncs at once; a sync stuck for two hours is marked failed.
+- Each `SyncLog` stores the `updated_at` of the three files used, so an unchanged sync costs one API call.
+- Tokens, emblems and art cards are skipped. Arena-only cards are removed after printings load, unless a deck uses one.
+- Double-faced, split and adventure cards keep per-face text in `card_faces`; top-level fields join the faces (`{2}{G} // ...`, text separated by `//`).
+- Upserts use `bulk_create(update_conflicts=True)` in batches of 1,000. A full sync takes about a minute.
+
+## Data model
+
+| Model | Key fields | Notes |
+| --- | --- | --- |
+| `Card` | `oracle_id` (PK), name, type_line, oracle_text, mana_value, color_identity, legalities (JSON), is_game_changer, edhrec_rank, first_released_at, default_printing | One row per unique card. Trigram index on name; GIN on color identity and legalities. |
+| `Printing` | `scryfall_id` (PK), card, set_code, collector_number, rarity, released_at, images, price_retail(_foil/_etched), price_buylist(_foil), prices_as_of | Paper printings only. Prices are per printing. |
+| `OracleTag`, `CardTag` | slug, aliases, parents; card, tag, weight | A tag search includes all sub-tags (`ramp` includes `mana-rock`). Names are matched ignoring spaces and dashes, so `board-wipe` finds `sweeper` through its alias. |
+| `SyncLog` | source, status, started_at, finished_at, rows_changed, message, source_versions | Drives the Settings page and the price-age footer. |
+| `FormatProfile` | slug, deck_size, deck_size_exact, copy_limit, has_commander, uses_color_identity, sideboard_size, legality_key | Commander and Standard are seeded by a migration. |
+| `OwnedCopy` | owner, printing, quantity, condition (NM/LP/MP/HP/DMG), finish (nonfoil/foil/etched), language, location | Unique per owner + printing + condition + finish + language + location. Location is the binder or box. |
+| `Deck` | owner, name, format, target_bracket, upgrade_budget, per_card_cap | |
+| `DeckSlot` | deck, card, board (commander/main/sideboard), quantity, preferred_printing, is_proxy | References the card, not a copy, so any owned printing can fill it. |
+
+### Ownership rules
+
+- Available copies of a card = sum of `OwnedCopy.quantity` across all its printings (two Sol Rings from different sets count as 2).
+- Used copies = sum of non-proxy `DeckSlot.quantity` across all decks.
+- Used > available: warn and name the decks, e.g. "Sol Ring: own 2, used in 3 decks (A, B, C)".
+- `is_proxy` (off by default) marks a slot deliberately shared with another deck; proxy slots never trigger the warning.
+- Cards a deck needs that are not owned at all go on the buy list.
+
+## Importing (phase 2)
+
+The collection comes from a [ManaBox](https://manabox.app/guides/collection/import-export/) CSV export; ManaBox is only the scanner and this app owns the data.
+
+| Importer | Input | Behavior |
+| --- | --- | --- |
+| ManaBox CSV | Whole-collection export or one binder | Match by Scryfall ID, else set code + collector number, else name. Bring in quantity, finish, condition, language and binder. |
+| Text paste | MTGA-style lines (`1 Sol Ring`) | For decklists. Match by name; pick an owned printing when possible. |
+| Phone upload | The CSV importer's page, opened from a phone on the home network | Same as the CSV importer. |
+
+- **Preview before saving:** rows added, changed, removed and unmatched. Nothing is written until confirmed.
+- **Re-import syncs, never duplicates.** A whole-collection export is the source of truth: cards missing from it are shown as removed and deleted only on confirmation. A single-binder export only touches that binder.
+- **Binders can become decks.** In the preview the user ticks which binders are decks; the import creates or updates those decks.
+- **Unmatched rows** go to a fix-up list where the user picks the right card.
+- Scanning tip for old collections: set codes only appear on cards from Magic 2015 on, so older printings need a check that the scanner picked the right set.
+
+## Legality (phase 3)
+
+Every deck is checked on import and on every edit, from its format profile and synced legality data.
+
+| Check | Commander | Standard |
+| --- | --- | --- |
+| Deck size | Exactly 100 including commander(s) | At least 60 |
+| Copy limit | 1, except basic lands and cards whose text allows more | 4, except basic lands |
+| Sideboard | None | Up to 15 |
+| Legality | `legalities.commander` | `legalities.standard` |
+| Color identity | Every card within the commanders' combined identity | Not checked |
+
+Flags on a deck: **banned**, **outside color identity**, **over the copy limit**, and **Game Changer count** against the deck's target bracket. The defaults are 0 Game Changers in brackets 1–2, up to 3 in bracket 3 and no limit in 4–5; they are settings, so they can follow changes to the [bracket rules](https://magic.wizards.com/en/content/commander-format). A per-deck **house-rule override** keeps a banned card for games by agreement while still showing it as not legal elsewhere.
+
+## Pricing and selling (phase 4)
+
+- Every card shows two prices: online (retail, Scryfall) and cash (buylist, MTGJSON), each adjusted for the copy's condition and finish. Condition discounts are percentages set in Settings.
+- **Sell list:** owned cards not in any deck, above a minimum price, sorted by value, online and cash side by side so a poor cash offer is obvious. CSV export.
+- **Hunt list:** for each scanned set, commons and uncommons above a price threshold, so bulk boxes can be searched for just those cards instead of being scanned.
+- **Buy list:** cards decks need that are not owned, with prices.
+- The **keep list** (spares the suggestion engine expects to use) arrives with phase 6 and then also excludes those cards from the sell list.
+
+## Analysis and suggestions (phases 5–6)
+
+All local and rule-based, from synced data; only Commander Spellbook needs the network.
+
+**Deck stats:** mana curve and average mana value; land count and color sources against color requirements; counts of ramp, card draw, targeted removal and board wipes from tags; combos present and one card away; estimated bracket from the Game Changer count plus Commander Spellbook's estimate.
+
+**Suggestions:**
+
+1. Detect the deck's themes from tags its cards share (tokens, sacrifice, mill...).
+2. Find cards with those tags inside the commander's color identity that are Commander legal.
+3. Filter by the deck's per-card cap and total upgrade budget.
+4. Stay inside the deck's target bracket.
+5. Rank by fit and label each suggestion: **in my collection** (free; shows if another deck uses it), **new since** (printed after the collection's newest card), or **buy for about $X**.
+6. For each suggestion, propose a cut: the weakest card in the same role. "Fit" and "weakest" are defined when this phase is built, against real decks.
+
+**Matchup balance:** compare two decks' brackets and stats so games stay even, and optionally build a deck for a second player from spare cards.
+
+## Screens
+
+| Screen | Purpose | Phone |
+| --- | --- | --- |
+| Cards (search and card page) | Find any card; "do I own this, how many, which decks?" | Designed for phone |
+| Collection | Browse and filter owned cards; edit quantity and condition | Usable |
+| Deck builder | Edit a deck, see stats, flags and suggestions | Read-only is fine |
+| Deck view | Clean decklist grouped by type, with images | Designed for phone |
+| Import | Upload a CSV or paste a list; preview before saving | Designed for phone |
+| Sell / keep / hunt / buy lists | Selling decisions and bulk-box pulls | Usable |
+| Settings | Sync, last sync date, condition discounts, price thresholds, bracket limits | Usable |
+
+## Phases
+
+Each phase is usable on its own.
+
+1. **Foundation** (done): project, data model, Scryfall sync, card search, card pages, image cache, login.
+2. **Collection and decks:** importers, collection and deck screens, ownership warnings, proxy flag.
+3. **Legality:** format checks, Game Changer count, house-rule override, bracket settings.
+4. **Pricing and selling:** MTGJSON cash prices, condition discounts, sell / hunt / buy lists, CSV export.
+5. **Analysis:** deck stats, tag themes, Commander Spellbook combos and bracket estimate.
+6. **Suggestions:** budget- and bracket-aware upgrades with proposed cuts; keep list.
+
+Done means every deck owned is in the app, legal or flagged, and the sell list can be trusted.
+
+**Later:** a second player's login; an in-app card scanner (phone photo, read the name, match the printing against Scryfall images); price alerts for buy-list cards; a game log to track balance between decks; scheduled `pg_dump` backups; competitive Standard suggestions from tournament data.
+
+## Privacy
+
+This repository is public. Nothing personal goes into it: no names, emails, home paths, collection contents or credentials. Secrets live only in `.env`; tests use made-up cards; commits use a no-reply address.

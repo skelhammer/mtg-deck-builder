@@ -1,7 +1,31 @@
+# Python
 .venv/
 __pycache__/
 *.pyc
+
+# Secrets: passwords and the Django secret key live only here
 .env
+
+# Downloaded third-party data must never be committed.
+# Scryfall bulk files, MTGJSON files and cached card images all go in data/,
+# and these patterns catch them anywhere else in the tree too.
 /data/
+*.jsonl
+*.jsonl.gz
+*.json.gz
+*.json.xz
+*.json.bz2
+*.part
+AllPrices*.json
+AllPrintings*.json
+AllIdentifiers*.json
+*.sqlite3
+
+# Collection exports (e.g. ManaBox CSVs) are personal data
+*.csv
+!cards/tests/fixtures/*.csv
+!collection/tests/fixtures/*.csv
+
+# Django build output
 /media/
 /staticfiles/
