@@ -3,3 +3,5 @@ httpx==0.29.0
 psycopg==3.3.9
 psycopg-binary==3.3.9
 python-dotenv==1.2.4
+waitress==3.0.2
+whitenoise==6.12.0

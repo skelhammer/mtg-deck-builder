@@ -2,7 +2,7 @@
 
 A self-hosted Commander deck builder that knows every Magic: The Gathering card, tracks the cards you own, and (in later phases) checks legality and suggests budget upgrades that fit each deck. It runs on your own computer, works offline after a sync, and costs nothing to operate: all card data comes from free bulk downloads.
 
-> Status: **Phase 1 of 6** (foundation). Card data sync, card search and card pages work. Collection import, decks, legality checks, pricing and suggestions come next. See [Roadmap](#roadmap), and [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and the design decisions.
+> Status: **Phase 2 of 6** (collection and decks). Card data, search, collection import and decks work. Legality checks, pricing and suggestions come next. See [Roadmap](#roadmap), and [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and the design decisions.
 
 ## Features so far
 
@@ -10,6 +10,11 @@ A self-hosted Commander deck builder that knows every Magic: The Gathering card,
 - **Card search** by name (typo-tolerant), rules text, type, color identity, mana value, format legality, Scryfall Tagger tags (e.g. `ramp`, `board-wipe`, including sub-tags), price and Game Changer status.
 - **Card pages** with Oracle text, legality, tags and every paper printing with its retail price and the date of that price.
 - **Image cache.** Card images are fetched once from Scryfall's CDN and served from disk after that.
+- **Collection import from ManaBox.** Upload a CSV export (whole collection or one binder) and see what will be added, changed or removed before anything is saved. Re-importing the same file never doubles anything; rows that don't match a card can be fixed by hand, and the fix is remembered.
+- **Binders become decks.** Tick which ManaBox binders are decks during import; re-importing updates them.
+- **Decks.** Create a deck, paste a list from MTG Arena / Moxfield / plain text, or build it card by card. Decks are grouped by type, with a text view for the table and an image view.
+- **Ownership warnings.** "Sol Ring: own 2, used in 3 decks (A, B, C)". Mark a slot as a proxy when you share a card between decks on purpose; cards you don't own at all are flagged.
+- **Use it from your phone.** `python manage.py serve` runs the app on your home network and prints the address to open on your phone.
 - **Login from day one**, so the app can be opened from a phone on the same network without being open to everyone on it.
 - Legality and the Game Changer list are never hard-coded: they are read from synced data.
 
@@ -47,6 +52,18 @@ python manage.py runserver
 
 Open http://localhost:8000 and log in.
 
+### Using it from your phone
+
+```sh
+python manage.py serve
+```
+
+This serves the app on your home network (with [waitress](https://docs.pylonsproject.org/projects/waitress/)) and prints the address to open on a phone connected to the same Wi-Fi. The computer's own network addresses are allowed automatically. On Windows, allow Python through the firewall for private networks when asked. Set `DJANGO_DEBUG=0` in `.env` for everyday use.
+
+### Importing a ManaBox collection
+
+In ManaBox, open the Collection tab (or a binder), use the top-right menu and choose Export. Upload the CSV under **Import**. CSV files are gitignored, so an export dropped into the project folder is never committed.
+
 ## Running the tests
 
 ```sh
@@ -70,7 +87,7 @@ This project is unofficial Fan Content permitted under the Wizards of the Coast 
 ## Roadmap
 
 1. **Foundation** (done): Django project, PostgreSQL, data model, Scryfall sync, card search.
-2. **Collection and decks**: ManaBox CSV import with a preview and re-import sync (binders can become decks), decklist paste, phone upload page, collection and deck screens, ownership warnings, proxy flag.
+2. **Collection and decks** (done): ManaBox CSV import with a preview and re-import sync (binders can become decks), decklist paste, phone upload page, collection and deck screens, ownership warnings, proxy flag.
 3. **Legality**: Commander and Standard format profiles; banned, color identity, duplicate and Game Changer checks; house-rule override.
 4. **Pricing and selling**: MTGJSON cash prices, condition discounts, sell / hunt / buy lists, CSV export.
 5. **Analysis**: deck stats, themes from tags, Commander Spellbook combos and bracket estimate.

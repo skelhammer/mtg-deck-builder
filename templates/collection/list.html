@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Collection{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <h1>Collection</h1>
+  <div class="actions"><a class="btn" href="{% url 'collection:import' %}">Import CSV</a></div>
+</div>
+<div class="stats">
+  <div class="stat"><span class="num">{{ totals.copies|default:0 }}</span><span class="lbl">cards</span></div>
+  <div class="stat"><span class="num">{{ totals.unique }}</span><span class="lbl">unique</span></div>
+  <div class="stat"><span class="num">{{ totals.value|usd }}</span><span class="lbl">retail value{% if last_sync_at %}, {{ last_sync_at|date:"M j" }}{% endif %}</span></div>
+</div>
+
+<form method="get" class="searchform" role="search">
+  <div class="row main">
+    <input type="search" name="q" value="{{ params.q }}" placeholder="Filter by name" aria-label="Card name">
+    <button class="btn primary" type="submit">Filter</button>
+  </div>
+  <details class="filters" {% if params.type or params.colors or params.location or params.set or params.condition or params.foil or params.spare %}open{% endif %}>
+    <summary>More filters</summary>
+    <div class="grid-fields">
+      <label>Type<input type="text" name="type" value="{{ params.type }}" placeholder="e.g. creature"></label>
+      <label>Binder or box
+        <select name="location">
+          <option value="">Anywhere</option>
+          {% for loc in locations %}<option value="{{ loc|default:'-' }}" {% if params.location == loc or params.location == '-' and not loc %}selected{% endif %}>{{ loc|default:"(none)" }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Set code<input type="text" name="set" value="{{ params.set }}" placeholder="e.g. m10" maxlength="10"></label>
+      <label>Condition
+        <select name="condition"><option value="">Any</option>{% for v, l in conditions %}<option value="{{ v }}" {% if params.condition == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </label>
+      <fieldset class="colors">
+        <legend>Color identity within</legend>
+        {% for value, label in color_choices %}
+        <label class="pip-check" title="{{ label }}"><input type="checkbox" name="colors" value="{{ value }}" {% if value in params|getlist:"colors" %}checked{% endif %}><abbr class="ms ms-{{ value|lower }}">{{ value }}</abbr></label>
+        {% endfor %}
+      </fieldset>
+      <label class="check"><input type="checkbox" name="foil" value="1" {% if params.foil %}checked{% endif %}> Foils only</label>
+      <label class="check"><input type="checkbox" name="spare" value="1" {% if params.spare %}checked{% endif %}> Not in any deck</label>
+      <label>Sort by<select name="sort">{% for v, l in sorts %}<option value="{{ v }}" {% if params.sort == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    </div>
+  </details>
+</form>
+
+{% if page.paginator.count %}
+<p class="muted small">{{ filtered_count }} row{{ filtered_count|pluralize }}</p>
+<div class="tablewrap">
+<table class="cardlist">
+  <thead><tr><th>Card</th><th class="num">Qty</th><th>Set</th><th class="hide-sm">Condition</th><th class="hide-sm">Binder</th><th class="num">Each</th><th class="num hide-sm">Total</th></tr></thead>
+  <tbody>
+  {% for c in page %}
+    <tr>
+      <td><a href="{% url 'cards:detail' c.printing.card_id %}">{{ c.printing.card.name }}</a>{% if c.finish != "nonfoil" %} <span class="badge foil">{{ c.get_finish_display }}</span>{% endif %}{% if c.language != "en" %} <span class="badge">{{ c.language|upper }}</span>{% endif %}</td>
+      <td class="num"><a href="{% url 'collection:copy_edit' c.pk %}?next={{ request.get_full_path|urlencode }}" title="Edit">{{ c.quantity }}</a></td>
+      <td><span title="{{ c.printing.set_name }}">{{ c.printing.set_code|upper }}</span> <span class="muted">#{{ c.printing.collector_number }}</span></td>
+      <td class="hide-sm">{{ c.condition }}</td>
+      <td class="hide-sm">{{ c.location|default:"—" }}</td>
+      <td class="num">{{ c.unit_price|usd }}</td>
+      <td class="num hide-sm">{{ c.value|usd }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "partials/pager.html" %}
+{% elif totals.copies %}
+<p class="muted">No cards match those filters.</p>
+{% else %}
+<div class="notice">
+  <p>Your collection is empty. <a href="{% url 'collection:import' %}">Import a ManaBox CSV</a>, or add cards one at a time from any <a href="{% url 'cards:search' %}">card page</a>.</p>
+</div>
+{% endif %}
+{% endblock %}

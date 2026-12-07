@@ -5,6 +5,7 @@ from a local ``.env`` file that is never committed. See ``.env.example``.
 """
 
 import os
+import socket
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -28,11 +29,29 @@ def env_bool(name, default=False):
 SECRET_KEY = env("DJANGO_SECRET_KEY", required=True)
 DEBUG = env_bool("DJANGO_DEBUG")
 
-# The app is meant to run on a laptop and be reachable from a phone on the same
-# home network, so extra hosts (the laptop's LAN address) can be added in .env.
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"] + [
-    h.strip() for h in env("DJANGO_ALLOWED_HOSTS", "").split(",") if h.strip()
-]
+
+
+def lan_addresses():
+    """This computer's own network names and IPv4 addresses, found at startup."""
+    found = set()
+    try:
+        name = socket.gethostname()
+        found.update({name, name.lower(), f"{name.lower()}.local"})
+        for info in socket.getaddrinfo(name, None, socket.AF_INET):
+            found.add(info[4][0])
+    except OSError:
+        pass
+    return sorted(found)
+
+
+# The app runs on a laptop and is opened from a phone on the same home network,
+# so the laptop's own addresses are allowed automatically. Anything else (e.g. a
+# hostname you set up yourself) can be added in .env.
+ALLOWED_HOSTS = (
+    ["localhost", "127.0.0.1", "[::1]"]
+    + lan_addresses()
+    + [h.strip() for h in env("DJANGO_ALLOWED_HOSTS", "").split(",") if h.strip()]
+)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -49,6 +68,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -110,6 +130,14 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# WhiteNoise serves static files when DEBUG is off (e.g. `manage.py serve`), straight
+# from the app folders so no collectstatic step is needed.
+WHITENOISE_USE_FINDERS = True
+WHITENOISE_AUTOREFRESH = DEBUG
+
+# Uploaded CSVs are read in memory; ManaBox exports of big collections stay well under this.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
 
 # Downloaded bulk files and cached card images live here (gitignored).
 DATA_DIR = Path(env("MTG_DATA_DIR", str(BASE_DIR / "data")))

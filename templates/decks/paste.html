@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Paste a decklist{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> ›</p>
+<h1>Paste a decklist</h1>
+<form method="post" class="paste">
+  {% csrf_token %}
+  <div class="twocol">
+    <div>
+      <label>{{ form.text.label }}{{ form.text }}</label>
+      {% for e in form.text.errors %}<p class="error">{{ e }}</p>{% endfor %}
+      <p class="muted small">One card per line: <code>1 Sol Ring</code>, <code>1x Sol Ring</code> or <code>1 Sol Ring (CMR) 472</code>. Headings like <code>Commander</code>, <code>Deck</code> and <code>Sideboard</code> set where cards go.</p>
+    </div>
+    <div class="stack">
+      <fieldset><legend>Where it goes</legend>{% for radio in form.mode %}<label class="check">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}</fieldset>
+      <label>{{ form.name.label }}{{ form.name }}{% for e in form.name.errors %}<span class="error">{{ e }}</span>{% endfor %}</label>
+      <label>Format{{ form.format }}{% for e in form.format.errors %}<span class="error">{{ e }}</span>{% endfor %}</label>
+      <label>{{ form.deck.label }}{{ form.deck }}{% for e in form.deck.errors %}<span class="error">{{ e }}</span>{% endfor %}</label>
+      <div class="row">
+        <button class="btn" type="submit" name="action" value="preview">Check list</button>
+        <button class="btn primary" type="submit" name="action" value="save">Save deck</button>
+      </div>
+    </div>
+  </div>
+</form>
+{% if lines %}
+<section>
+  <h2>Check</h2>
+  <p>{{ matched }} card{{ matched|pluralize }} recognised.{% if unmatched %} <strong class="bad">{{ unmatched|length }} line{{ unmatched|length|pluralize }} not recognised</strong> and will be skipped unless you fix {{ unmatched|length|pluralize:"it,them" }} above.{% endif %}</p>
+  {% if unmatched %}
+  <ul class="warnlist">{% for i in unmatched %}<li>Line {{ i.line }}: “{{ i.name }}”{% if i.suggestions %}. Did you mean {{ i.suggestions|join:", " }}?{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

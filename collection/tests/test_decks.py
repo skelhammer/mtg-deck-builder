@@ -1,0 +1,249 @@
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+
+from cards.models import Card, Printing
+from cards.tests import factories as f
+from cards.tests.test_sync import SyncTestBase
+from collection import decklist, ownership
+from collection.importing import default_format
+from collection.models import Deck, DeckSlot, ImportBatch, OwnedCopy
+
+from .test_importing import csv_bytes, manabox_row
+
+
+class DeckTestBase(SyncTestBase):
+    def setUp(self):
+        super().setUp()
+        self.sync()
+        User = get_user_model()
+        self.user = User.objects.create_user("player", password="not-a-real-password-1")
+        self.other = User.objects.create_user("someone-else", password="not-a-real-password-2")
+        self.client.force_login(self.user)
+        self.commander = default_format()
+        self.bolt = Card.objects.get(pk=f.ORACLE_BOLT)
+        self.rock = Card.objects.get(pk=f.ORACLE_ROCK)
+        self.legend = Card.objects.get(pk=f.ORACLE_LEGEND)
+
+    def own(self, card, qty=1, user=None, **kwargs):
+        return OwnedCopy.objects.create(owner=user or self.user, printing=card.default_printing, quantity=qty, **kwargs)
+
+    def deck(self, name, *cards, user=None, **slot_kwargs):
+        deck = Deck.objects.create(owner=user or self.user, name=name, format=self.commander)
+        for card in cards:
+            DeckSlot.objects.create(deck=deck, card=card, **slot_kwargs)
+        return deck
+
+
+class DecklistParseTests(DeckTestBase):
+    def test_formats_and_sections(self):
+        text = """
+About
+Name My Testa List
+
+Commander
+1 Testa, the Unifier
+
+Deck
+1x Test Bolt
+2 Test Rock (TST) 2 *F*
+Day Side
+// a comment
+1 Unknown Thingamajig
+SB: 1 Two Sided Reprint
+
+Sideboard
+1 Test Bolt
+"""
+        lines = decklist.match_decklist(decklist.parse_decklist(text))
+        got = [(i.name, i.quantity, i.board, i.set_code, i.collector_number, bool(i.card_id)) for i in lines]
+        self.assertEqual(got, [
+            ("Testa, the Unifier", 1, "commander", "", "", True),
+            ("Test Bolt", 1, "main", "", "", True),
+            ("Test Rock", 2, "main", "tst", "2", True),
+            ("Day Side", 1, "main", "", "", True),
+            ("Unknown Thingamajig", 1, "main", "", "", False),
+            ("Two Sided Reprint", 1, "sideboard", "", "", True),
+            ("Test Bolt", 1, "sideboard", "", "", True),
+        ])
+        self.assertEqual(lines[3].card_name, "Day Side // Night Side")
+
+    def test_preferred_printing_prefers_named_then_owned(self):
+        old = Printing.objects.get(card=self.bolt, set_code="old")
+        OwnedCopy.objects.create(owner=self.user, printing=old, quantity=1)
+        lines = decklist.match_decklist(decklist.parse_decklist("1 Test Bolt\n1 Test Rock (TST)"))
+        chosen = decklist.preferred_printings(self.user, lines)
+        self.assertEqual(chosen[str(self.bolt.pk)], str(old.pk))
+        self.assertEqual(chosen[str(self.rock.pk)], str(self.rock.default_printing_id))
+
+
+class OwnershipTests(DeckTestBase):
+    def test_short_warning_names_decks(self):
+        self.own(self.rock, qty=1)
+        self.deck("Alpha", self.rock)
+        self.deck("Beta", self.rock)
+        short = ownership.overcommitted(self.user)
+        self.assertEqual(len(short), 1)
+        self.assertEqual(short[0].message(), "Test Rock: own 1, used in 2 decks (Alpha, Beta)")
+
+    def test_copies_across_printings_add_up(self):
+        old = Printing.objects.get(card=self.bolt, set_code="old")
+        OwnedCopy.objects.create(owner=self.user, printing=old, quantity=1)
+        self.own(self.bolt, qty=1)
+        self.deck("Alpha", self.bolt)
+        self.deck("Beta", self.bolt)
+        self.assertEqual(ownership.overcommitted(self.user), [])
+
+    def test_proxies_basics_and_other_users_dont_count(self):
+        self.own(self.rock, qty=1)
+        self.deck("Alpha", self.rock)
+        self.deck("Beta", self.rock, is_proxy=True)
+        self.deck("Theirs", self.rock, user=self.other)
+        self.assertEqual(ownership.overcommitted(self.user), [])
+
+    def test_not_owned_and_slot_statuses(self):
+        self.own(self.rock, qty=1)
+        deck = self.deck("Alpha", self.rock, self.bolt)
+        self.deck("Beta", self.rock)
+        self.assertEqual([u.name for u in ownership.not_owned(self.user)], ["Test Bolt"])
+        statuses = {s.card.name: ownership.slot_statuses(deck)[s.pk] for s in deck.slots.select_related("card")}
+        self.assertEqual(statuses["Test Bolt"].status, "missing")
+        self.assertEqual(statuses["Test Rock"].status, "short")
+        self.assertEqual(statuses["Test Rock"].other_decks, ["Beta"])
+
+
+class DeckPageTests(DeckTestBase):
+    def test_pages_require_login_and_ownership(self):
+        theirs = self.deck("Theirs", self.rock, user=self.other)
+        for name in ("decks:view", "decks:edit", "decks:settings", "decks:delete"):
+            self.assertEqual(self.client.get(reverse(name, args=[theirs.pk])).status_code, 404, name)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("decks:list")).status_code, 302)
+
+    def test_create_add_update_remove(self):
+        response = self.client.post(reverse("decks:new"), {"name": "Testa", "format": self.commander.pk})
+        deck = Deck.objects.get(name="Testa")
+        self.assertRedirects(response, reverse("decks:edit", args=[deck.pk]))
+        self.client.post(reverse("decks:slot_add", args=[deck.pk]), {"name": "testa, the unifier", "quantity": 1, "board": "commander"})
+        self.client.post(reverse("decks:slot_add", args=[deck.pk]), {"name": "Test Rock", "quantity": 1, "board": "main"})
+        self.client.post(reverse("decks:slot_add", args=[deck.pk]), {"name": "Test Rock", "quantity": 1, "board": "main"})
+        rock = deck.slots.get(card=self.rock)
+        self.assertEqual(rock.quantity, 2)
+        response = self.client.post(reverse("decks:slot_add", args=[deck.pk]), {"name": "Tset Rock", "quantity": 1, "board": "main"}, follow=True)
+        self.assertContains(response, "Did you mean")
+        self.client.post(reverse("decks:slot_update", args=[deck.pk, rock.pk]), {f"s{rock.pk}-quantity": 1, f"s{rock.pk}-board": "main", f"s{rock.pk}-is_proxy": "on"})
+        rock.refresh_from_db()
+        self.assertEqual((rock.quantity, rock.is_proxy), (1, True))
+        self.client.post(reverse("decks:slot_remove", args=[deck.pk, rock.pk]))
+        self.assertFalse(deck.slots.filter(pk=rock.pk).exists())
+
+    def test_view_and_edit_render(self):
+        self.own(self.rock)
+        deck = self.deck("Alpha", self.rock, self.bolt)
+        DeckSlot.objects.create(deck=deck, card=self.legend, board="commander")
+        response = self.client.get(reverse("decks:view", args=[deck.pk]))
+        self.assertContains(response, "Commander")
+        self.assertContains(response, "Artifact")
+        self.assertContains(response, "not owned")
+        self.assertContains(self.client.get(reverse("decks:view", args=[deck.pk]), {"images": "1"}), "cardgrid")
+        self.assertContains(self.client.get(reverse("decks:edit", args=[deck.pk])), "Add a card")
+        self.assertContains(self.client.get(reverse("decks:list")), "Alpha")
+
+    def test_paste_creates_and_replaces(self):
+        text = "Commander\n1 Testa, the Unifier\nDeck\n1 Test Bolt\n1 Nonsense Card Name"
+        response = self.client.post(reverse("decks:paste"), {"text": text, "mode": "new", "name": "Pasted", "format": self.commander.pk, "action": "preview"})
+        self.assertContains(response, "1 line not recognised")
+        self.assertFalse(Deck.objects.filter(name="Pasted").exists())
+        response = self.client.post(reverse("decks:paste"), {"text": text, "mode": "new", "name": "Pasted", "format": self.commander.pk, "action": "save"})
+        deck = Deck.objects.get(name="Pasted")
+        self.assertRedirects(response, reverse("decks:view", args=[deck.pk]))
+        self.assertEqual({(s.card.name, s.board) for s in deck.slots.all()}, {("Testa, the Unifier", "commander"), ("Test Bolt", "main")})
+        self.client.post(reverse("decks:paste"), {"text": "1 Test Rock", "mode": "replace", "deck": deck.pk, "action": "save"})
+        self.assertEqual([s.card.name for s in deck.slots.all()], ["Test Rock"])
+
+    def test_delete_keeps_collection(self):
+        self.own(self.rock)
+        deck = self.deck("Alpha", self.rock)
+        self.client.post(reverse("decks:delete", args=[deck.pk]))
+        self.assertFalse(Deck.objects.exists())
+        self.assertEqual(OwnedCopy.objects.count(), 1)
+
+
+class CollectionPageTests(DeckTestBase):
+    def test_list_filters_and_totals(self):
+        self.own(self.rock, qty=2, location="Box")
+        self.own(self.bolt, qty=1, finish="foil", location="Binder")
+        response = self.client.get(reverse("collection:list"))
+        self.assertContains(response, "Test Rock")
+        self.assertContains(response, "$3.00")  # 2 x 0.50 + 1 foil x 2.00
+        response = self.client.get(reverse("collection:list"), {"location": "Box"})
+        self.assertContains(response, "Test Rock")
+        self.assertNotContains(response, "Test Bolt</a>")
+        self.deck("Alpha", self.rock)
+        response = self.client.get(reverse("collection:list"), {"spare": "1"})
+        self.assertNotContains(response, "Test Rock</a>")
+
+    def test_other_users_copies_are_hidden(self):
+        theirs = self.own(self.rock, user=self.other)
+        self.assertNotContains(self.client.get(reverse("collection:list")), "Test Rock</a>")
+        self.assertEqual(self.client.get(reverse("collection:copy_edit", args=[theirs.pk])).status_code, 404)
+
+    def test_edit_merge_and_remove(self):
+        a = self.own(self.rock, qty=1, location="Box")
+        b = self.own(self.rock, qty=2, location="Binder")
+        self.client.post(reverse("collection:copy_edit", args=[a.pk]), {"quantity": 1, "condition": "NM", "finish": "nonfoil", "language": "en", "location": "Binder"})
+        self.assertEqual(OwnedCopy.objects.get().quantity, 3)
+        self.client.post(reverse("collection:copy_edit", args=[b.pk]), {"quantity": 0, "condition": "NM", "finish": "nonfoil", "language": "en", "location": "Binder"})
+        self.assertFalse(OwnedCopy.objects.exists())
+
+    def test_add_from_card_page(self):
+        self.client.post(reverse("collection:copy_add", args=[self.bolt.pk]), {"printing": self.bolt.default_printing_id, "quantity": 2, "condition": "LP", "finish": "nonfoil", "location": ""})
+        self.client.post(reverse("collection:copy_add", args=[self.bolt.pk]), {"printing": self.bolt.default_printing_id, "quantity": 1, "condition": "LP", "finish": "nonfoil", "location": ""})
+        self.assertEqual(OwnedCopy.objects.get().quantity, 3)
+        self.assertContains(self.client.get(reverse("cards:detail", args=[self.bolt.pk])), "Add to collection")
+
+    def test_upload_preview_apply_flow(self):
+        data = csv_bytes(
+            manabox_row("Testa Deck", "Testa, the Unifier", binder_type="deck"),
+            manabox_row("Testa Deck", "Test Rock"),
+            manabox_row("Rares", "Qwxzy Plorb", set_code="zzz"),
+        )
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        response = self.client.post(reverse("collection:import"), {"file": SimpleUploadedFile("collection.csv", data, "text/csv")})
+        batch = ImportBatch.objects.get()
+        self.assertRedirects(response, reverse("collection:import_preview", args=[batch.pk]))
+        response = self.client.get(reverse("collection:import_preview", args=[batch.pk]))
+        self.assertContains(response, "Binders that are decks")
+        self.assertContains(response, "Pick the right card")
+        self.assertContains(response, 'name="deck_1" value="1" aria-label="Testa Deck is a deck" checked')
+        response = self.client.post(
+            reverse("collection:import_preview", args=[batch.pk]),
+            {"scope": "binders", "remove": "1", "deck_1": "1", "format_1": self.commander.pk, f"fix_{4}": str(self.bolt.default_printing_id), "action": "apply"},
+            follow=True,
+        )
+        self.assertContains(response, "Import complete")
+        self.assertEqual(OwnedCopy.objects.filter(owner=self.user).count(), 3)
+        self.assertTrue(Deck.objects.filter(source_binder="Testa Deck").exists())
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, "applied")
+
+    def test_bad_upload_shows_error(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        response = self.client.post(reverse("collection:import"), {"file": SimpleUploadedFile("x.csv", b"Foo,Bar\n1,2\n")})
+        self.assertContains(response, "card name column")
+
+    def test_cancel(self):
+        batch = ImportBatch.objects.create(owner=self.user, rows=[])
+        self.client.post(reverse("collection:import_cancel", args=[batch.pk]))
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, "cancelled")
+
+    def test_warnings_page_and_autocomplete(self):
+        self.own(self.rock)
+        self.deck("Alpha", self.rock)
+        self.deck("Beta", self.rock)
+        self.assertContains(self.client.get(reverse("collection:warnings")), "own 1, used 2 times")
+        names = self.client.get(reverse("cards:autocomplete"), {"q": "test"}).json()["names"]
+        self.assertEqual(names[:2], ["Test Bolt", "Test Rock"])
+        self.assertIn("Testa, the Unifier", names)

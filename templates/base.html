@@ -13,8 +13,11 @@
   <header class="topbar">
     <a class="brand" href="{% url 'home' %}">Deck Builder</a>
     <nav>
-      {% url 'cards:search' as search_url %}{% url 'cards:settings' as settings_url %}
-      <a href="{{ search_url }}"{% if request.path == search_url %} aria-current="page"{% endif %}>Cards</a>
+      {% url 'cards:search' as search_url %}{% url 'collection:list' as coll_url %}{% url 'decks:list' as decks_url %}{% url 'collection:import' as import_url %}{% url 'cards:settings' as settings_url %}
+      <a href="{{ search_url }}"{% if request.path|slice:":7" == "/cards/" and request.path != settings_url %} aria-current="page"{% endif %}>Cards</a>
+      <a href="{{ coll_url }}"{% if request.path == coll_url or "/collection/copy" in request.path %} aria-current="page"{% endif %}>Collection</a>
+      <a href="{{ decks_url }}"{% if request.path|slice:":7" == "/decks/" %} aria-current="page"{% endif %}>Decks</a>
+      <a href="{{ import_url }}"{% if "/collection/import" in request.path %} aria-current="page"{% endif %}>Import</a>
       <a href="{{ settings_url }}"{% if request.path == settings_url %} aria-current="page"{% endif %}>Settings</a>
       <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="linklike" type="submit">Log out</button></form>
     </nav>

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Ownership warnings{% endblock %}
+{% block content %}
+<h1>Ownership warnings</h1>
+<h2>Used in more decks than you own ({{ short|length }})</h2>
+{% if short %}
+<ul class="warnlist">{% for u in short %}<li><a href="{% url 'cards:detail' u.card_id %}">{{ u.name }}</a>: own {{ u.available }}, used {{ u.used }} times in {% for id, name, n in u.decks %}<a href="{% url 'decks:view' id %}">{{ name }}</a>{% if n > 1 %} ×{{ n }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</li>{% endfor %}</ul>
+<p class="muted small">Mark a slot as a proxy in the deck builder if you're sharing a card between decks on purpose.</p>
+{% else %}<p class="muted">None. Every card is covered.</p>{% endif %}
+<h2>In decks but not owned ({{ missing|length }})</h2>
+{% if missing %}
+<ul class="warnlist">{% for u in missing %}<li><a href="{% url 'cards:detail' u.card_id %}">{{ u.name }}</a> in {% for id, name, n in u.decks %}<a href="{% url 'decks:view' id %}">{{ name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</li>{% endfor %}</ul>
+{% else %}<p class="muted">None.</p>{% endif %}
+{% endblock %}

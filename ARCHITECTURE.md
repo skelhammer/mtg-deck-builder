@@ -17,7 +17,7 @@ Out of scope: paid APIs (including LLM APIs), hosting on a public server, compet
 
 | Area | Decision |
 | --- | --- |
-| Where it runs | A local web app on the owner's computer, opened in a browser. Reachable from a phone on the same home network. |
+| Where it runs | A local web app on the owner's computer, opened in a browser. `manage.py serve` (waitress + WhiteNoise) makes it reachable from a phone on the same home network; the computer's own addresses are allowed automatically, so no address is ever written into the repo. |
 | Stack | Python 3.15, Django 6.1, PostgreSQL 18. Plain Django templates and one responsive stylesheet; no front-end framework. |
 | Cost | $0. Only free data downloads. Suggestions are rule-based, not AI. |
 | Card data refresh | Manual: a **Sync card data** button (or `manage.py sync_cards`), pressed after a set release or before pricing decisions. |
@@ -33,8 +33,9 @@ Out of scope: paid APIs (including LLM APIs), hosting on a public server, compet
 ```
 config/       settings (all secrets and machine-specific values from .env), root URLs
 accounts/     custom User model
-cards/        card knowledge: models, Scryfall client, sync, search, card pages, image cache
-collection/   ownership and decks: FormatProfile, OwnedCopy, Deck, DeckSlot
+cards/        card knowledge: models, Scryfall client, sync, search, card pages, image cache, `serve` command
+collection/   ownership and decks: models, importing.py (CSV import), decklist.py (paste),
+              ownership.py (warnings), collection and deck views
 templates/    base layout and pages
 static/css/   app.css (light and dark, phone breakpoints)
 data/         (gitignored) downloaded bulk files and cached images
@@ -82,8 +83,10 @@ flowchart LR
 | `SyncLog` | source, status, started_at, finished_at, rows_changed, message, source_versions | Drives the Settings page and the price-age footer. |
 | `FormatProfile` | slug, deck_size, deck_size_exact, copy_limit, has_commander, uses_color_identity, sideboard_size, legality_key | Commander and Standard are seeded by a migration. |
 | `OwnedCopy` | owner, printing, quantity, condition (NM/LP/MP/HP/DMG), finish (nonfoil/foil/etched), language, location | Unique per owner + printing + condition + finish + language + location. Location is the binder or box. |
-| `Deck` | owner, name, format, target_bracket, upgrade_budget, per_card_cap | |
+| `Deck` | owner, name, format, target_bracket, upgrade_budget, per_card_cap, source_binder | `source_binder` links a deck to the ManaBox binder it is imported from. |
 | `DeckSlot` | deck, card, board (commander/main/sideboard), quantity, preferred_printing, is_proxy | References the card, not a copy, so any owned printing can fill it. |
+| `ImportBatch` | owner, filename, status, has_binders, rows (JSON), summary | A parsed, matched upload waiting for confirmation; the preview is recomputed from it. |
+| `ImportAlias` | owner, name, set_code, collector_number, printing | A hand-picked match for a row the importer couldn't match, reused on the next import. |
 
 ### Ownership rules
 
@@ -92,8 +95,9 @@ flowchart LR
 - Used > available: warn and name the decks, e.g. "Sol Ring: own 2, used in 3 decks (A, B, C)".
 - `is_proxy` (off by default) marks a slot deliberately shared with another deck; proxy slots never trigger the warning.
 - Cards a deck needs that are not owned at all go on the buy list.
+- Basic lands are treated as unlimited and never warn.
 
-## Importing (phase 2)
+## Importing
 
 The collection comes from a [ManaBox](https://manabox.app/guides/collection/import-export/) CSV export; ManaBox is only the scanner and this app owns the data.
 
@@ -107,7 +111,18 @@ The collection comes from a [ManaBox](https://manabox.app/guides/collection/impo
 - **Re-import syncs, never duplicates.** A whole-collection export is the source of truth: cards missing from it are shown as removed and deleted only on confirmation. A single-binder export only touches that binder.
 - **Binders can become decks.** In the preview the user ticks which binders are decks; the import creates or updates those decks.
 - **Unmatched rows** go to a fix-up list where the user picks the right card.
+- **Proxies and wish lists:** rows marked `Proxy` are never counted as owned (a binder imported as a deck gets a proxy slot for them); rows in a binder of type `list` are wish lists and are skipped.
 - Scanning tip for old collections: set codes only appear on cards from Magic 2015 on, so older printings need a check that the scanner picked the right set.
+
+A ManaBox collection export has these columns (2026):
+
+```
+Binder Name, Binder Type, Name, Set code, Set name, Collector number, Foil, Rarity,
+Quantity, ManaBox ID, Scryfall ID, Purchase price, Misprint, Altered, Signed,
+Condition, Language, Proxy, Purchase price currency, Added
+```
+
+Headers are matched by aliases (`Card name`, `Card number`, `Count`...), delimiters are sniffed (comma, semicolon, tab), text is read as UTF-8 or Windows-1252, and condition / finish / language values are normalized from several spellings, so CSVs from other tools work too. Pasted decklists accept `1 Sol Ring`, `1x Sol Ring`, `1 Sol Ring (CMR) 472 *F*`, `SB:` prefixes and `Commander` / `Deck` / `Sideboard` headings.
 
 ## Legality (phase 3)
 
@@ -165,7 +180,7 @@ All local and rule-based, from synced data; only Commander Spellbook needs the n
 Each phase is usable on its own.
 
 1. **Foundation** (done): project, data model, Scryfall sync, card search, card pages, image cache, login.
-2. **Collection and decks:** importers, collection and deck screens, ownership warnings, proxy flag.
+2. **Collection and decks** (done): importers, collection and deck screens, ownership warnings, proxy flag, `serve` for phone access.
 3. **Legality:** format checks, Game Changer count, house-rule override, bracket settings.
 4. **Pricing and selling:** MTGJSON cash prices, condition discounts, sell / hunt / buy lists, CSV export.
 5. **Analysis:** deck stats, tag themes, Commander Spellbook combos and bracket estimate.

@@ -28,7 +28,12 @@ def legal(**overrides):
     return data
 
 
+NUMBERS = {}
+
+
 def card(oracle_id, name, **extra):
+    # Each made-up card gets its own collector number in the test set, as real sets do.
+    number = NUMBERS.setdefault(name, str(len(NUMBERS) + 1))
     data = {
         "object": "card",
         "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{name}-default")),
@@ -51,7 +56,7 @@ def card(oracle_id, name, **extra):
         "digital": False,
         "set": "tst",
         "set_name": "Test Set",
-        "collector_number": "1",
+        "collector_number": number,
         "rarity": "common",
         "released_at": "2020-01-01",
         "finishes": ["nonfoil", "foil"],

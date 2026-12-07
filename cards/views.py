@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.cache import patch_cache_control
 from django.views.decorators.http import require_POST
 
+from collection.forms import AddCopyForm
 from collection.models import FormatProfile, OwnedCopy
 
 from . import images
@@ -75,6 +76,7 @@ def detail(request, oracle_id):
             "formats": formats,
             "tags": tags,
             "decks": card.deck_slots.filter(deck__owner=request.user).select_related("deck"),
+            "add_form": AddCopyForm(card=card) if printings else None,
         },
     )
 
@@ -95,6 +97,22 @@ def image(request, scryfall_id, size, face):
     response = FileResponse(path.open("rb"), content_type="image/jpeg")
     patch_cache_control(response, private=True, max_age=60 * 60 * 24 * 30)
     return response
+
+
+def autocomplete(request):
+    """Card names for the deck builder's name field: prefix matches first, then contains."""
+    q = request.GET.get("q", "").strip()
+    if len(q) < 2:
+        return JsonResponse({"names": []})
+    names = list(Card.objects.filter(name__istartswith=q).order_by("name").values_list("name", flat=True)[:10])
+    if len(names) < 10:
+        names += list(
+            Card.objects.filter(name__icontains=q)
+            .exclude(name__istartswith=q)
+            .order_by("name")
+            .values_list("name", flat=True)[: 10 - len(names)]
+        )
+    return JsonResponse({"names": names})
 
 
 def data_settings(request):

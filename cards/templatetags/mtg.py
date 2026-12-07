@@ -51,3 +51,21 @@ def card_img(printing, size="normal", face=0):
     if printing is None or not printing.images:
         return ""
     return reverse("cards:image", args=[printing.pk, size, face])
+
+
+@register.filter
+def getlist(querydict, key):
+    return querydict.getlist(key) if hasattr(querydict, "getlist") else []
+
+
+@register.filter
+def price_for(printing, finish):
+    return printing.price_for(finish) if printing else None
+
+
+@register.filter
+def get_item(mapping, key):
+    try:
+        return mapping.get(key)
+    except AttributeError:
+        return None

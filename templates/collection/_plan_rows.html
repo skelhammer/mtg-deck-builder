@@ -1,0 +1,18 @@
+{% load mtg %}
+<div class="tablewrap">
+<table class="cardlist">
+  <thead><tr><th>Card</th><th>Set</th><th class="hide-sm">Condition</th><th class="hide-sm">Binder</th><th class="num">{% if show_old %}Was → now{% else %}Qty{% endif %}</th></tr></thead>
+  <tbody>
+  {% for item in items %}{% with p=plan.printings|get_item:item.printing_id %}
+  <tr>
+    <td>{{ p.card.name }}{% if item.key.2 != "nonfoil" %} <span class="badge foil">{{ item.key.2|title }}</span>{% endif %}</td>
+    <td>{{ p.set_code|upper }} <span class="muted">#{{ p.collector_number }}</span></td>
+    <td class="hide-sm">{{ item.key.1 }}{% if item.key.3 != "en" %} · {{ item.key.3|upper }}{% endif %}</td>
+    <td class="hide-sm">{{ item.key.4|default:"—" }}</td>
+    <td class="num">{% if show_old %}{{ item.old_quantity }} → {{ item.new_quantity }}{% else %}{{ item.new_quantity }}{% endif %}</td>
+  </tr>
+  {% endwith %}{% endfor %}
+  </tbody>
+</table>
+</div>
+{% if items|length >= limit %}<p class="muted small">Showing the first {{ limit }}.</p>{% endif %}

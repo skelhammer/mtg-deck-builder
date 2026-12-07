@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Edit {{ deck.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</p>
+<div class="pagehead">
+  <div>
+    <h1>{{ deck.name }}</h1>
+    <p class="muted">{{ deck.format.name }} · {{ total }}{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards{% if deck.source_binder %} · from ManaBox binder “{{ deck.source_binder }}”{% endif %}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{% url 'decks:paste' %}?deck={{ deck.pk }}">Paste a list</a>
+    <a class="btn" href="{% url 'decks:settings' deck.pk %}">Settings</a>
+    <a class="btn primary" href="{% url 'decks:view' deck.pk %}">Done</a>
+  </div>
+</div>
+
+<form method="post" action="{% url 'decks:slot_add' deck.pk %}" class="addcard card-panel">
+  {% csrf_token %}
+  <label class="grow">Add a card<input type="text" name="name" list="card-names" autocomplete="off" required placeholder="Start typing a card name" id="add-name"></label>
+  <label>Qty<input type="number" name="quantity" value="1" min="1" class="qty"></label>
+  <label>Board{{ add_form.board }}</label>
+  <button class="btn primary" type="submit">Add</button>
+  <datalist id="card-names"></datalist>
+</form>
+
+{% if short %}
+<ul class="notice warn warnlist">{% for u in short %}<li>{{ u.message }}</li>{% endfor %}</ul>
+{% endif %}
+{% if deck.format.has_commander and not groups.Commander %}<p class="notice">No commander chosen yet. Set a card's board to <strong>Commander</strong> below.</p>{% endif %}
+
+{% for group, slots in groups.items %}
+<h2>{{ group }}</h2>
+<div class="tablewrap">
+<table class="slots">
+  <thead><tr><th>Card</th><th class="num">Qty</th><th>Board</th><th>Proxy</th><th></th><th></th></tr></thead>
+  <tbody>
+  {% for slot in slots %}
+  <tr class="st-{{ slot.state.status }}">
+    <td><a href="{% url 'cards:detail' slot.card_id %}">{{ slot.card.name }}</a> {% include "decks/_status.html" %}<br><span class="cost small">{{ slot.card.mana_cost|mana }}</span> <span class="muted small">own {{ slot.state.available }}</span></td>
+    <td class="num"><input form="f{{ slot.pk }}" type="number" name="s{{ slot.pk }}-quantity" value="{{ slot.quantity }}" min="1" class="qty" aria-label="Quantity of {{ slot.card.name }}"></td>
+    <td><select form="f{{ slot.pk }}" name="s{{ slot.pk }}-board" aria-label="Board for {{ slot.card.name }}">{% for v, l in slot.form.fields.board.choices %}<option value="{{ v }}" {% if v == slot.board %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+    <td><input form="f{{ slot.pk }}" type="checkbox" name="s{{ slot.pk }}-is_proxy" {% if slot.is_proxy %}checked{% endif %} aria-label="{{ slot.card.name }} is a proxy"></td>
+    <td><form id="f{{ slot.pk }}" method="post" action="{% url 'decks:slot_update' deck.pk slot.pk %}">{% csrf_token %}<button class="btn small" type="submit">Save</button></form></td>
+    <td><form method="post" action="{% url 'decks:slot_remove' deck.pk slot.pk %}">{% csrf_token %}<button class="linklike danger" type="submit" aria-label="Remove {{ slot.card.name }}">Remove</button></form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script>
+  // Fill the card-name suggestions as you type.
+  (function () {
+    const input = document.getElementById("add-name");
+    const list = document.getElementById("card-names");
+    let timer, last = "";
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const q = input.value.trim();
+        if (q.length < 2 || q === last) return;
+        last = q;
+        fetch("{% url 'cards:autocomplete' %}?q=" + encodeURIComponent(q), {credentials: "same-origin"})
+          .then(r => r.json())
+          .then(d => { list.replaceChildren(...d.names.map(n => Object.assign(document.createElement("option"), {value: n}))); });
+      }, 150);
+    });
+  })();
+</script>
+{% endblock %}

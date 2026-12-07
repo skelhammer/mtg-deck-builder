@@ -28,9 +28,23 @@
       <h2>You own</h2>
       {% if owned %}
       <p><strong>{{ owned_total }}</strong> cop{{ owned_total|pluralize:"y,ies" }}</p>
-      <ul class="plain">{% for o in owned %}<li>{{ o.quantity }}× {{ o.printing.set_code|upper }} #{{ o.printing.collector_number }} · {{ o.get_condition_display }}{% if o.finish != "nonfoil" %} · {{ o.get_finish_display }}{% endif %}{% if o.location %} · {{ o.location }}{% endif %}</li>{% endfor %}</ul>
-      {% else %}<p class="muted">None yet. Collection import arrives in the next phase.</p>{% endif %}
-      {% if decks %}<p>In decks: {% for s in decks %}{{ s.deck.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      <ul class="plain">{% for o in owned %}<li><a href="{% url 'collection:copy_edit' o.pk %}?next={{ request.path|urlencode }}">{{ o.quantity }}× {{ o.printing.set_code|upper }} #{{ o.printing.collector_number }}</a> · {{ o.get_condition_display }}{% if o.finish != "nonfoil" %} · {{ o.get_finish_display }}{% endif %}{% if o.location %} · {{ o.location }}{% endif %}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">None.</p>{% endif %}
+      {% if decks %}<p>In decks: {% for s in decks %}<a href="{% url 'decks:view' s.deck_id %}">{{ s.deck.name }}</a>{% if s.quantity > 1 %} ×{{ s.quantity }}{% endif %}{% if s.is_proxy %} (proxy){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      {% if add_form %}
+      <details class="addcopy">
+        <summary>Add to collection</summary>
+        <form method="post" action="{% url 'collection:copy_add' card.pk %}" class="grid-fields">
+          {% csrf_token %}
+          <label>Printing{{ add_form.printing }}</label>
+          <label>Quantity{{ add_form.quantity }}</label>
+          <label>Condition{{ add_form.condition }}</label>
+          <label>Finish{{ add_form.finish }}</label>
+          <label>Binder or box{{ add_form.location }}</label>
+          <button class="btn primary" type="submit">Add</button>
+        </form>
+      </details>
+      {% endif %}
     </section>
 
     <section>

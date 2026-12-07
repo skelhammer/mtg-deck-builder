@@ -107,6 +107,18 @@ class Printing(models.Model):
         except (IndexError, KeyError, TypeError):
             return None
 
+    def price_for(self, finish="nonfoil"):
+        """Retail price for a finish, falling back to another finish if that one has none."""
+        prices = {
+            "nonfoil": self.price_retail,
+            "foil": self.price_retail_foil,
+            "etched": self.price_retail_etched,
+        }
+        price = prices.get(finish)
+        if price is None and finish == "etched":
+            price = self.price_retail_foil
+        return price
+
     @property
     def face_count(self):
         return len(self.images or [])

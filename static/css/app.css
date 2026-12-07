@@ -194,3 +194,78 @@ ul.plain { padding-left: 1.1rem; margin: .25rem 0; }
   .grid-fields { grid-template-columns: 1fr 1fr; }
   .grid-fields > .colors, .grid-fields > .mv { grid-column: 1 / -1; }
 }
+
+/* ---- Phase 2: collection, import, decks ---- */
+.page.narrow-wide { max-width: 760px; }
+.pagehead { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.pagehead h1 { margin-bottom: .2rem; }
+.pagehead p { margin: 0; }
+.actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: .8rem; }
+.stack > div { display: flex; flex-direction: column; gap: .25rem; }
+.stack .helptext { font-size: .8rem; color: var(--muted); }
+.stack ul.errorlist { color: var(--bad); margin: 0; padding-left: 1rem; font-size: .85rem; }
+.twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; }
+.btn.small { min-height: 2rem; padding: .25rem .7rem; font-size: .85rem; }
+.btn.danger, .danger { color: var(--bad); }
+.btn.danger { border-color: var(--bad); }
+.notice.warn { border-left-color: var(--warn); }
+.warn { color: var(--warn); }
+.bad { color: var(--bad); }
+.ok { color: var(--ok); }
+.stat .num.ok { color: var(--ok); } .stat .num.warn { color: var(--warn); } .stat .num.bad { color: var(--bad); }
+.badge.foil { background: linear-gradient(90deg, #ffe3e3, #d0ebff, #d3f9d8); color: #333; }
+.badge.miss { background: #ffe3e3; color: #a51111; }
+.badge.short { background: #fff3bf; color: #7a5200; }
+.warnlist { padding-left: 1.2rem; }
+.warnlist li { margin: .2rem 0; }
+code { font-size: .9em; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0 .3rem; }
+textarea { font: inherit; font-family: ui-monospace, Consolas, monospace; font-size: .9rem; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: .6rem; width: 100%; }
+.upload input[type=file] { font: inherit; padding: .6rem; border: 2px dashed var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+
+/* Import preview */
+.changes { margin: 1rem 0; }
+.changes summary { cursor: pointer; padding: .4rem 0; }
+.actionbar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: .5rem; padding: .75rem 0; background: linear-gradient(transparent, var(--bg) 30%); margin-top: 1rem; }
+form.cancel { text-align: right; margin-top: .25rem; }
+
+/* Editing a copy */
+.editcopy { display: grid; grid-template-columns: 200px 1fr; gap: 1.5rem; align-items: start; }
+.editcopy img { width: 100%; height: auto; border-radius: 4.75% / 3.5%; }
+.addcopy { margin-top: .75rem; }
+.addcopy summary { cursor: pointer; color: var(--accent); }
+
+/* Deck list */
+.decklist { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .75rem; }
+.deckcard { display: flex; gap: .8rem; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem; color: var(--ink); }
+.deckcard:hover { text-decoration: none; border-color: var(--accent); }
+.deckcard .crop { width: 96px; height: 70px; object-fit: cover; object-position: 50% 18%; border-radius: 6px; flex: none; background: var(--line); }
+.deckcard .body { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+
+/* Deck view: type groups flow into columns on wide screens */
+.deckcols { columns: 3 260px; column-gap: 1.5rem; }
+.deckgroup { break-inside: avoid; margin-bottom: 1rem; }
+.deckgroup h2 { margin-top: .5rem; font-size: 1rem; }
+.deckgroup ul { list-style: none; padding: 0; margin: 0; }
+.deckgroup li { display: flex; align-items: center; gap: .4rem; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+.deckgroup li a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.deckgroup .qty { width: 1.4rem; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+li.st-missing a, tr.st-missing td:first-child a { color: var(--bad); }
+
+/* Deck builder */
+.addcard { display: flex; gap: .6rem; align-items: flex-end; flex-wrap: wrap; margin: 1rem 0; }
+.addcard .grow { flex: 1 1 260px; }
+input.qty { width: 4.5rem; }
+.slots td { vertical-align: middle; }
+.slots select { min-width: 8rem; }
+
+@media (max-width: 720px) {
+  .twocol, .editcopy { grid-template-columns: 1fr; }
+  .editcopy img { max-width: 240px; }
+  .topbar { flex-wrap: wrap; }
+  .topbar nav { gap: .75rem; flex-wrap: wrap; font-size: .95rem; }
+  .deckcols { columns: 1; }
+  .deckgroup li { padding: .55rem 0; }  /* bigger tap targets at the table */
+  .actionbar { justify-content: stretch; }
+  .actionbar .btn { flex: 1; }
+}

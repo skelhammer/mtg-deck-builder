@@ -79,15 +79,29 @@ class Deck(models.Model):
     upgrade_budget = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
     per_card_cap = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
     notes = models.TextField(blank=True)
+    # The ManaBox binder this deck is imported from, if any. Re-importing that
+    # binder updates the deck's cards.
+    source_binder = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name"]
-        constraints = [models.UniqueConstraint(fields=["owner", "name"], name="deck_unique_name")]
+        constraints = [
+            models.UniqueConstraint(fields=["owner", "name"], name="deck_unique_name"),
+            models.UniqueConstraint(
+                fields=["owner", "source_binder"], condition=~Q(source_binder=""), name="deck_unique_binder"
+            ),
+        ]
 
     def __str__(self):
         return self.name
+
+    def commanders(self):
+        return [s.card for s in self.slots.all() if s.board == DeckSlot.Board.COMMANDER]
+
+    def card_count(self, board=None):
+        return sum(s.quantity for s in self.slots.all() if board is None or s.board == board)
 
 
 class DeckSlot(models.Model):
@@ -116,3 +130,46 @@ class DeckSlot(models.Model):
 
     def __str__(self):
         return f"{self.quantity}x {self.card.name} in {self.deck.name}"
+
+
+class ImportBatch(models.Model):
+    """An uploaded collection file, parsed and matched, waiting for confirmation.
+
+    ``rows`` holds one dict per CSV row (see collection.importing.ImportRow) so the
+    preview can be recomputed against the current collection when it is applied.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending"
+        APPLIED = "applied"
+        CANCELLED = "cancelled"
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="imports")
+    filename = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    has_binders = models.BooleanField(default=False)
+    rows = models.JSONField(default=list)
+    summary = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    applied_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.filename or 'import'} ({self.status})"
+
+
+class ImportAlias(models.Model):
+    """A fix-up the owner made for a row the importer could not match, reused next time."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="import_aliases")
+    name = models.CharField(max_length=300)
+    set_code = models.CharField(max_length=20, blank=True)
+    collector_number = models.CharField(max_length=20, blank=True)
+    printing = models.ForeignKey("cards.Printing", on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["owner", "name", "set_code", "collector_number"], name="importalias_unique")
+        ]

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}{{ deck.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> ›</p>
+<div class="pagehead">
+  <div>
+    <h1>{{ deck.name }}</h1>
+    <p class="muted">{{ deck.format.name }} · {{ total }}{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards{% if identity %} · <span class="cost">{% for c in identity %}{% with "{"|add:c|add:"}" as sym %}{{ sym|mana }}{% endwith %}{% endfor %}</span>{% endif %}{% if deck.target_bracket %} · Bracket {{ deck.target_bracket }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="?{% if not images %}images=1{% endif %}">{% if images %}Text{% else %}Images{% endif %}</a>
+    <a class="btn primary hide-sm" href="{% url 'decks:edit' deck.pk %}">Edit</a>
+  </div>
+</div>
+{% if short or missing_count %}
+<p class="notice warn">{% if short %}{{ short|length }} card{{ short|length|pluralize }} {{ short|length|pluralize:"is,are" }} used in more decks than you own. {% endif %}{% if missing_count %}{{ missing_count }} card{{ missing_count|pluralize }} not owned.{% endif %}</p>
+{% endif %}
+{% if not groups %}<p class="muted">This deck is empty. <a href="{% url 'decks:edit' deck.pk %}">Add cards</a> or <a href="{% url 'decks:paste' %}?deck={{ deck.pk }}">paste a list</a>.</p>{% endif %}
+
+{% if images %}
+  {% for group, slots in groups.items %}
+  <h2>{{ group }} <span class="muted">({{ counts|get_item:group }})</span></h2>
+  <ul class="cardgrid">
+    {% for slot in slots %}
+    <li>
+      <a href="{% url 'cards:detail' slot.card_id %}">{% card_img slot.preferred_printing|default:slot.card.default_printing "normal" 0 as src %}<img src="{{ src }}" alt="{{ slot.card.name }}" loading="lazy" width="244" height="340"></a>
+      <span class="cap">{% if slot.quantity > 1 %}{{ slot.quantity }}× {% endif %}{% include "decks/_status.html" %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+{% else %}
+<div class="deckcols">
+  {% for group, slots in groups.items %}
+  <section class="deckgroup">
+    <h2>{{ group }} <span class="muted">({{ counts|get_item:group }})</span></h2>
+    <ul>
+      {% for slot in slots %}
+      <li class="st-{{ slot.state.status }}">
+        <span class="qty">{{ slot.quantity }}</span>
+        <a href="{% url 'cards:detail' slot.card_id %}">{{ slot.card.name }}</a>
+        {% include "decks/_status.html" %}
+        <span class="cost">{{ slot.card.mana_cost|mana }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+{% endif %}
+{% if deck.notes %}<h2>Notes</h2><p>{{ deck.notes|linebreaksbr }}</p>{% endif %}
+{% endblock %}

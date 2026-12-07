@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Import preview{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'collection:import' %}">Import</a> ›</p>
+<h1>Preview: {{ batch.filename }}</h1>
+<p class="muted">{{ row_count }} row{{ row_count|pluralize }} read. Nothing is saved until you press <strong>Import</strong>.</p>
+
+<form method="post" id="preview">
+  {% csrf_token %}
+  <section class="card-panel">
+    <h2>What this file is</h2>
+    <div class="stack">
+      <label class="check"><input type="radio" name="scope" value="{{ scope_full }}" {% if plan.scope == scope_full %}checked{% endif %}> My whole collection: cards not in the file are removed</label>
+      <label class="check"><input type="radio" name="scope" value="{{ scope_binders }}" {% if plan.scope == scope_binders %}checked{% endif %}>
+        {% if batch.has_binders %}Only the binder{{ plan.binders|length|pluralize }} in it ({{ plan.binders|join:", " }}): other cards are left alone{% else %}One binder or box: other cards are left alone{% endif %}
+      </label>
+      {% if not batch.has_binders %}
+      <label>Binder or box name<input type="text" name="location" value="{{ choices.location }}" placeholder="e.g. Rares binder"></label>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="stats">
+    <div class="stat"><span class="num ok">{{ plan.added|length }}</span><span class="lbl">new</span></div>
+    <div class="stat"><span class="num warn">{{ plan.changed|length }}</span><span class="lbl">quantity changed</span></div>
+    <div class="stat"><span class="num bad">{{ plan.removed|length }}</span><span class="lbl">removed</span></div>
+    <div class="stat"><span class="num">{{ plan.unchanged }}</span><span class="lbl">unchanged</span></div>
+    <div class="stat"><span class="num {% if plan.unmatched %}bad{% endif %}">{{ plan.unmatched|length }}</span><span class="lbl">need a match</span></div>
+  </div>
+  {% if plan.wishlist or plan.proxies %}<p class="muted small">{% if plan.wishlist %}{{ plan.wishlist }} wish-list row{{ plan.wishlist|pluralize }} skipped (not owned). {% endif %}{% if plan.proxies %}{{ plan.proxies }} prox{{ plan.proxies|pluralize:"y,ies" }} not counted as owned.{% endif %}</p>{% endif %}
+
+  {% if binder_rows %}
+  <section>
+    <h2>Binders that are decks</h2>
+    <p class="muted small">Tick a binder to create a deck from it, or update the deck already made from it. Its cards stay in your collection either way.</p>
+    <div class="tablewrap">
+    <table>
+      <thead><tr><th>Deck?</th><th>Binder</th><th class="num">Cards</th><th>Format</th><th class="hide-sm">Deck</th></tr></thead>
+      <tbody>
+      {% for b in binder_rows %}
+      <tr>
+        <td><input type="checkbox" name="deck_{{ b.index }}" value="1" aria-label="{{ b.info.name }} is a deck" {% if b.checked %}checked{% endif %}></td>
+        <td>{{ b.info.name }}</td>
+        <td class="num">{{ b.info.cards }}</td>
+        <td><select name="format_{{ b.index }}" aria-label="Format for {{ b.info.name }}">{% for f in formats %}<option value="{{ f.pk }}" {% if f == b.format %}selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></td>
+        <td class="hide-sm">{% if b.info.deck %}updates <a href="{% url 'decks:view' b.info.deck.pk %}">{{ b.info.deck.name }}</a>{% else %}<span class="muted">new</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if unmatched %}
+  <section>
+    <h2>Pick the right card ({{ plan.unmatched|length }})</h2>
+    <p class="muted small">These rows didn't match a card. Your choice is remembered for next time. Rows left on "Skip" are not imported.</p>
+    <div class="tablewrap">
+    <table>
+      <thead><tr><th>Line</th><th>In the file</th><th>Use</th></tr></thead>
+      <tbody>
+      {% for r in unmatched %}
+      <tr>
+        <td class="muted">{{ r.line }}</td>
+        <td>{{ r.quantity }}× {{ r.name }} <span class="muted">{{ r.set_code|upper }} {{ r.collector_number }}</span></td>
+        <td><select name="fix_{{ r.line }}" aria-label="Card for line {{ r.line }}">
+          <option value="">Skip</option>
+          {% for c in r.candidates %}<option value="{{ c.printing_id }}" {% if choices.fixups|get_item:r.line == c.printing_id %}selected{% endif %}>{{ c.label }}</option>{% endfor %}
+        </select></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if added %}
+  <details class="changes" {% if plan.added|length <= 20 %}open{% endif %}>
+    <summary><strong>New ({{ plan.added|length }})</strong></summary>
+    {% include "collection/_plan_rows.html" with items=added %}
+  </details>
+  {% endif %}
+  {% if changed %}
+  <details class="changes" open>
+    <summary><strong>Quantity changed ({{ plan.changed|length }})</strong></summary>
+    {% include "collection/_plan_rows.html" with items=changed show_old=True %}
+  </details>
+  {% endif %}
+  {% if removed %}
+  <details class="changes" open>
+    <summary><strong>Removed ({{ plan.removed|length }})</strong>: not in this file</summary>
+    {% include "collection/_plan_rows.html" with items=removed show_old=True %}
+    <label class="check"><input type="checkbox" name="remove" value="1" {% if choices.remove %}checked{% endif %}> Remove these from my collection</label>
+  </details>
+  {% else %}
+  <input type="hidden" name="remove" value="1">
+  {% endif %}
+
+  <div class="actionbar">
+    <button class="btn" type="submit" name="action" value="preview">Update preview</button>
+    <button class="btn primary" type="submit" name="action" value="apply">Import</button>
+  </div>
+</form>
+<form method="post" action="{% url 'collection:import_cancel' batch.pk %}" class="cancel">{% csrf_token %}<button class="linklike" type="submit">Cancel this import</button></form>
+{% endblock %}

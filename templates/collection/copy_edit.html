@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Edit {{ copy.printing.card.name }}{% endblock %}
+{% block main_class %}page narrow-wide{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'collection:list' %}">Collection</a> ›</p>
+<div class="editcopy">
+  {% card_img copy.printing "normal" 0 as src %}
+  {% if src %}<img src="{{ src }}" alt="{{ copy.printing.card.name }}" width="244" height="340">{% endif %}
+  <div>
+    <h1>{{ copy.printing.card.name }}</h1>
+    <p class="muted">{{ copy.printing.set_name }} ({{ copy.printing.set_code|upper }} #{{ copy.printing.collector_number }}) · {{ copy.printing|price_for:copy.finish|usd }} each</p>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {{ form.as_div }}
+      <div class="row"><button class="btn primary" type="submit">Save</button> <a href="{{ next|default:'/collection/' }}">Cancel</a></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
