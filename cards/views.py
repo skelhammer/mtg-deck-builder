@@ -162,6 +162,11 @@ def card_context(request, card):
         "formats": [(profile, card.legality(profile.legality_key)) for profile in FormatProfile.objects.all()],
         "tags": OracleTag.objects.filter(cardtag__card=card).order_by("slug"),
         "decks": card.deck_slots.filter(deck__owner=request.user).select_related("deck"),
+        # Counts only: other players' lists stay theirs.
+        "others": list(
+            OwnedCopy.objects.filter(printing__card=card).exclude(owner=request.user)
+            .values("owner__username").annotate(n=Sum("quantity")).order_by("owner__username")
+        ),
         "cheapest": min(prices) if prices else None,
         "tint": "gold" if len(identity) > 1 else (identity[0] if identity else "C"),
     }

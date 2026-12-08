@@ -21,7 +21,7 @@ Out of scope: paid APIs (including LLM APIs), hosting on a public server, compet
 | Stack | Python 3.15, Django 6.1, PostgreSQL 18. Plain Django templates and one responsive stylesheet; no front-end framework. |
 | Cost | $0. Only free data downloads. Suggestions are rule-based, not AI. |
 | Card data refresh | Manual: a **Sync card data** button (or `manage.py sync_cards`), pressed after a set release or before pricing decisions. |
-| Offline | Everything works offline except sync, first-time image loads, and Commander Spellbook lookups (cached per deck). |
+| Offline | Everything works offline except sync, first-time image loads, Commander Spellbook lookups (cached per deck), and a commander's popular cards from EDHREC (cached a week; only the commander's name is sent). |
 | Users | Login required on every page from day one. Collection and deck rows carry an `owner`, so a second player can get an account without a schema change. |
 | Formats | Rules live in `FormatProfile` rows, so Standard is a profile, not a rewrite. |
 | Hard-coding | Never hard-code legality, ban lists, or the Game Changer list: read them from synced data. Bracket limits are settings, not code. |
@@ -153,6 +153,17 @@ Also checked: the commander can be one (a legendary creature, or its text says s
 All local and rule-based, from synced data; only Commander Spellbook needs the network.
 
 **Deck jobs (done):** the deck page counts lands, ramp, card draw, removal, board wipes, protection and tutors from Scryfall's oracle tags, including every tag below them in the tag tree (`collection/roles.py`), against a usual range for 100-card decks (`COMMANDER_DECK_TARGETS` in settings), plus a count per card type. Each count lights up its cards.
+
+**Deck tools (done):**
+
+- **Mana tab:** land count against Frank Karsten's Commander target (31.42 + 3.13 × average mana value − 0.28 × cheap draw and ramp), colored sources per color against Karsten's table for the deck's hardest card of that color, and lands that enter tapped or make none of the deck's colors (`collection/mana.py`).
+- **Odds tab:** the chance of seeing at least N lands, cards of a job, or one card by a turn, on the play or the draw, and the land count of the opening seven (hypergeometric, in the browser).
+- **Grade:** S to F out of 100 for the basics: lands, colors, jobs, answers to artifacts, enchantments and planeswalkers, curve, tapped lands and bracket fit. A deck that breaks the rules gets F (`collection/grade.py`).
+- **Find cards by job:** card search filters by job (the same tags), rarity, printed since, only owned, and not in a deck; each job on the deck page links to that search for the deck's colors. **New cards** shows cards printed since the collection's newest printing.
+- **Better options:** owned cards that do every job a deck card does, cost no more, are the same kind of card, and are played far more (EDHREC rank); spare copies first (`collection/upgrades.py`).
+- **Popular cards:** what other players run with the commander, from EDHREC, marked owned and in the deck (`collection/edhrec.py`).
+- **Compare** two decks side by side, and **History**: the deck's cards are saved before each round of changes, with what changed and a way back (`collection/history.py`).
+- **Players:** everyone with a login keeps their own collection and decks; the Players page and card pages share counts only. Staff accounts add players.
 
 **Deck stats:** mana curve and average mana value; land count and color sources against color requirements; counts of ramp, card draw, targeted removal and board wipes from tags; combos present and one card away; estimated bracket from the Game Changer count plus Commander Spellbook's estimate.
 

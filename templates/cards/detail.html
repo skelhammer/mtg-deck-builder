@@ -15,6 +15,7 @@
 
 <div class="twocol">
   <section class="panel">
+    {% if others %}<p class="note others">Also owned by {% for o in others %}<b>{{ o.owner__username }}</b> ×{{ o.n }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
     <h2>You own</h2>
     {% if owned %}
     <p><strong>{{ owned_total }}</strong> cop{{ owned_total|pluralize:"y,ies" }}</p>

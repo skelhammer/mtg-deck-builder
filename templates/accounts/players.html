@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Players{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1>Players</h1>
+<p class="note">Everyone who logs in here has their own collection and decks, never mixed. Card pages show how many copies the others own, so you know who to borrow from.</p></div></div>
+<table class="cmp players">
+  <thead><tr><th>Player</th><th class="num">Cards</th><th class="num">Different cards</th><th class="num">Value</th><th class="num">Decks</th></tr></thead>
+  <tbody>{% for r in rows %}<tr{% if r.user == request.user %} class="me"{% endif %}><th>{{ r.user.username }}{% if r.user == request.user %} <span class="badge">you</span>{% endif %}</th><td class="num">{{ r.copies }}</td><td class="num">{{ r.unique }}</td><td class="num">{{ r.value|usd }}</td><td class="num">{{ r.decks }}</td></tr>{% endfor %}</tbody>
+</table>
+
+<div class="managrid playerforms">
+{% if form %}
+<section class="mbox">
+  <h2>Add a player</h2>
+  <form method="post">{% csrf_token %}
+    {% for field in form %}<label>{{ field.label }}{{ field }}{% if field.errors %}<span class="error">{{ field.errors.0 }}</span>{% endif %}</label>{% endfor %}
+    <button class="btn primary" type="submit">Add player</button>
+  </form>
+  <p class="note">They log in with this name and password on this computer or a phone on your Wi-Fi, then import their own ManaBox export.</p>
+</section>
+{% endif %}
+<section class="mbox">
+  <h2>Change your password</h2>
+  <form method="post" action="{% url 'change_password' %}">{% csrf_token %}
+    {% for field in password_form %}<label>{{ field.label }}{{ field }}</label>{% endfor %}
+    <button class="btn" type="submit">Change password</button>
+  </form>
+</section>
+</div>
+{% endblock %}

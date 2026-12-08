@@ -909,3 +909,12 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .gparts small { grid-column: 1 / -1; color: var(--muted); }
 .gparts .glow b { color: var(--warn); } .gparts .gok b { color: var(--ok); }
 .gradebox .note { padding: 0 12px 10px; margin: 0; font-size: 12px; }
+
+/* Players */
+.players .num { text-align: right; }
+.players tr.me th { color: var(--text); }
+.playerforms { margin-top: 18px; }
+.playerforms form { display: grid; gap: 10px; }
+.playerforms h2 { margin-top: 0; font-size: 17px; }
+.others { margin: 0 0 8px; }
+@media (max-width: 520px) { .players th:nth-child(3), .players td:nth-child(3) { display: none; } .players th, .players td { padding: 9px 8px; } }
