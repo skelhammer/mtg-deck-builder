@@ -92,3 +92,11 @@ def get_item(mapping, key):
         return mapping.get(key)
     except AttributeError:
         return None
+
+
+@register.filter
+def absval(value):
+    try:
+        return abs(value)
+    except TypeError:
+        return value

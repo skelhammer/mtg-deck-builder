@@ -6,7 +6,7 @@
 <div class="pagehead">
   <h1>{% if binder %}{% if binder == "-" %}No binder{% else %}{{ binder }}{% endif %}{% else %}Collection{% endif %}</h1>
   <div class="actions">
-    {% if not binder %}<a class="btn" href="{% url 'collection:wishlists' %}">Wish lists</a><a class="btn" href="{% url 'collection:arena' %}">MTG Arena</a><a class="btn" href="{% url 'collection:ask' %}">Ask AI</a>{% endif %}
+    {% if not binder %}<a class="btn" href="{% url 'collection:wishlists' %}">Wish lists</a><a class="btn" href="{% url 'collection:arena' %}">MTG Arena</a><a class="btn" href="{% url 'collection:ask' %}">Ask AI</a><a class="btn" href="{% url 'collection:value' %}">Value history</a>{% endif %}
     <a class="btn" href="{% url 'collection:export' %}{% if binder %}?binder={{ binder|urlencode }}{% endif %}" title="A CSV ManaBox and this app can import">Export CSV</a>
     {% if not binder %}
     <details class="popform">

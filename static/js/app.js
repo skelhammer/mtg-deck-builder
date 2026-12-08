@@ -456,3 +456,29 @@ document.addEventListener("click", e => {
   box.value = chip.dataset.fill;
   box.focus();
 });
+
+// Line charts: a crosshair snaps to the nearest point and a tooltip shows its date and value.
+document.querySelectorAll("[data-linechart]").forEach(fig => {
+  const plot = fig.querySelector(".plot"), svg = plot.querySelector("svg");
+  const data = JSON.parse(document.getElementById("chartdata").textContent);
+  const cross = svg.querySelector(".cross"), dot = plot.querySelector(".dot.hover"), tip = plot.querySelector(".charttip");
+  const width = svg.viewBox.baseVal.width;
+  const hide = () => { cross.hidden = dot.hidden = tip.hidden = true; };
+  plot.addEventListener("pointermove", e => {
+    const box = svg.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width * width;
+    let best = data[0];
+    for (const p of data) if (Math.abs(p.x - x) < Math.abs(best.x - x)) best = p;
+    cross.setAttribute("x1", best.x); cross.setAttribute("x2", best.x);
+    dot.style.left = best.left + "%"; dot.style.top = best.top + "%";
+    cross.hidden = dot.hidden = tip.hidden = false;
+    tip.replaceChildren();
+    for (const [tag, text] of [["span", best.date], ["b", best.value], ["span", best.cards + " cards"]]) {
+      const el = document.createElement(tag); el.textContent = text; tip.append(el);
+    }
+    const px = best.left / 100 * box.width + (box.left - plot.getBoundingClientRect().left);
+    tip.style.left = (px + tip.offsetWidth + 16 > plot.clientWidth ? px - tip.offsetWidth - 12 : px + 12) + "px";
+    tip.style.top = Math.max(0, best.top / 100 * box.height - 20) + "px";
+  });
+  plot.addEventListener("pointerleave", hide);
+});

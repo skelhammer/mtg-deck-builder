@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Value history{% endblock %}
+{% block content %}
+<nav class="crumbs">{% if deck %}<a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a>{% else %}<a href="{% url 'collection:list' %}">Collection</a>{% endif %} ›</nav>
+<div class="pagehead"><div><h1>{% if deck %}{{ deck.name }}: value{% else %}Collection value{% endif %}</h1>
+<p class="note">Saved after every card-data sync and every import, one point a day, at Scryfall's retail prices.{% if deck %} <a href="{% url 'collection:value' %}">Whole collection</a>{% endif %}</p></div></div>
+
+{% if now %}
+<section class="valhead">
+  <div class="hero"><span class="muted small">Now</span><b>{{ now.value|usd }}</b><span class="muted small">{{ now.cards }} card{{ now.cards|pluralize }} · {{ now.taken_at|date:"M j, Y" }}</span></div>
+  {% for label, c in changes %}{% if c %}
+  <div class="delta"><span class="muted small">{{ label }}</span><b class="{% if c.amount > 0 %}up{% elif c.amount < 0 %}down{% endif %}">{% if c.amount > 0 %}▲ +{% elif c.amount < 0 %}▼ −{% endif %}{{ c.amount|absval|usd }}</b>{% if c.pct is not None %}<span class="muted small">{{ c.pct|floatformat:1 }}%</span>{% endif %}</div>
+  {% endif %}{% endfor %}
+</section>
+{% endif %}
+
+{% if chart %}
+<figure class="linechart" data-linechart>
+  <div class="plot">
+    {% for t in chart.ticks %}<span class="ylab" style="top:{{ t.top }}%">{{ t.label }}</span>{% endfor %}
+    <svg viewBox="0 0 {{ chart.w }} {{ chart.h }}" preserveAspectRatio="none" role="img" aria-label="Value from {{ chart.first }} to {{ chart.last }}">
+      {% for t in chart.ticks %}<line class="grid" x1="0" x2="{{ chart.w }}" y1="{{ t.y }}" y2="{{ t.y }}"/>{% endfor %}
+      <path class="area" d="{{ chart.area }}"/>
+      <path class="line" d="{{ chart.path }}"/>
+      <line class="cross" y1="0" y2="{{ chart.h }}" x1="0" x2="0" hidden/>
+    </svg>
+    <i class="dot end" style="left:{{ chart.end.left }}%;top:{{ chart.end.top }}%"></i>
+    <i class="dot hover" hidden></i>
+    <div class="charttip" hidden></div>
+  </div>
+  <div class="xlabs"><span>{{ chart.first }}</span><span>{{ chart.last }}</span></div>
+  {{ chart.points|json_script:"chartdata" }}
+</figure>
+<details class="charttable"><summary>Show as a table</summary>
+  <table class="cmp"><thead><tr><th>Date</th><th class="num">Value</th><th class="num">Cards</th></tr></thead>
+  <tbody>{% for p in chart.points reversed %}<tr><td>{{ p.date }}</td><td class="num">{{ p.value }}</td><td class="num">{{ p.cards }}</td></tr>{% endfor %}</tbody></table>
+</details>
+{% elif now %}
+<p class="notice">The history starts today. Each card-data sync and import adds a point, and the chart appears once there are two.</p>
+{% endif %}
+
+{% if not deck and decks %}
+<h2 class="fmt-title">Decks</h2>
+<table class="cmp valdecks">
+  <thead><tr><th>Deck</th><th class="num">Value</th><th class="num">7 days</th><th class="num">Since the start</th></tr></thead>
+  <tbody>{% for r in decks %}<tr><th><a href="?deck={{ r.deck.pk }}">{{ r.deck.name }}</a></th><td class="num">{{ r.now|usd }}</td>
+    <td class="num">{% if r.week %}<span class="{% if r.week.amount > 0 %}up{% elif r.week.amount < 0 %}down{% endif %}">{% if r.week.amount > 0 %}+{% elif r.week.amount < 0 %}−{% endif %}{{ r.week.amount|absval|usd }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="num">{% if r.all %}<span class="{% if r.all.amount > 0 %}up{% elif r.all.amount < 0 %}down{% endif %}">{% if r.all.amount > 0 %}+{% elif r.all.amount < 0 %}−{% endif %}{{ r.all.amount|absval|usd }}</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+{% endblock %}

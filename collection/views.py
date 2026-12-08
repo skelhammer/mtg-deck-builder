@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from cards.models import Card, Printing
 
 from . import binders as binder_ops
-from . import decklist, importing
+from . import decklist, importing, values
 from .forms import AddCopyForm, OwnedCopyForm, UploadForm
 from .models import Condition, Deck, Finish, FormatProfile, ImportBatch, OwnedCopy
 
@@ -442,6 +442,7 @@ def import_preview(request, pk):
             summary = importing.apply_plan(
                 batch, plan, remove=choices["remove"], deck_binders=choices["deck_binders"], fixups=choices["fixups"]
             )
+            values.snapshot(request.user)
             parts = [f"{summary['added']} added", f"{summary['changed']} changed", f"{summary['removed']} removed"]
             if summary["decks"]:
                 parts.append(f"decks updated: {', '.join(summary['decks'])}")

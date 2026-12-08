@@ -283,3 +283,20 @@ class AiQuestion(models.Model):
 
     def __str__(self):
         return self.question[:60]
+
+
+class ValueSnapshot(models.Model):
+    """What the collection (deck empty) or one deck was worth at a moment, taken after each card-data sync and import."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="value_snapshots")
+    deck = models.ForeignKey(Deck, null=True, blank=True, on_delete=models.CASCADE, related_name="value_snapshots")
+    taken_at = models.DateTimeField()
+    value = models.DecimalField(max_digits=12, decimal_places=2)
+    cards = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["taken_at"]
+        indexes = [models.Index(fields=["owner", "deck", "taken_at"])]
+
+    def __str__(self):
+        return f"{self.taken_at:%Y-%m-%d} {self.value}"

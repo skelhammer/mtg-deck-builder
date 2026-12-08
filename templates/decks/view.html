@@ -51,6 +51,7 @@
             <a href="{% url 'decks:settings' deck.pk %}">Settings</a>
             <a href="{% url 'cards:search' %}?{{ find_query }}">Find cards for this deck</a>
             <form method="post" action="{% url 'collection:wishlist_from_deck' deck.pk %}">{% csrf_token %}<button type="submit">Put the cards I'm missing on a wish list</button></form>
+            {% if not deck.on_arena %}<a href="{% url 'collection:value' %}?deck={{ deck.pk }}">Value history</a>{% endif %}
             <a href="{% url 'decks:export' deck.pk 'txt' %}">Download list (.txt)</a>
             <a href="{% url 'decks:export' deck.pk 'csv' %}">Download spreadsheet (.csv)</a>
           </div>

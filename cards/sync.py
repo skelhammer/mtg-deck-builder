@@ -448,6 +448,13 @@ def run_sync(sync_log, client=None, force=False):
         taggings = import_oracle_tags(paths["oracle_tags"], progress)
         if "rulings" in paths:
             import_rulings(paths["rulings"], progress)
+        try:  # new prices: note what everyone's collection and decks are worth now
+            from collection.values import snapshot_everyone
+
+            progress("Updating value history")
+            snapshot_everyone()
+        except Exception as exc:
+            log.warning("Value history not updated: %s", exc)
 
         sync_log.status = SyncLog.Status.SUCCESS
         sync_log.rows_changed = cards + printings + taggings
