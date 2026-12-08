@@ -6,6 +6,7 @@
 <div class="pagehead">
   <div><h1>{{ wl.name }}</h1><p class="note">{{ count }} card{{ count|pluralize }} · about {{ total|usd }} at the cheapest prices</p></div>
   <div class="actions">
+    <a class="btn" href="{% url 'collection:wishlist_export' wl.pk %}" title="A list stores' mass entry boxes read">Download list</a>
     <details class="popform"><summary class="btn">Rename</summary>
       <form method="post" action="{% url 'collection:wishlist_rename' wl.pk %}" class="popbody">{% csrf_token %}<input name="name" value="{{ wl.name }}" required maxlength="100" aria-label="New name"><button class="btn primary" type="submit">Rename</button></form>
     </details>
