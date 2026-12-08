@@ -178,3 +178,23 @@ class ImportAlias(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["owner", "name", "set_code", "collector_number"], name="importalias_unique")
         ]
+
+
+class DeckVersion(models.Model):
+    """A saved list of a deck's cards. Saved automatically before a round of edits, or by hand with a name."""
+
+    deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name="versions")
+    created_at = models.DateTimeField(auto_now_add=True)
+    label = models.CharField(max_length=120, blank=True)
+    # [{"c": card id, "b": board, "q": quantity, "p": printing id or null, "x": proxy, "h": house rule}]
+    cards = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.deck.name} @ {self.created_at:%Y-%m-%d %H:%M}"
+
+    @property
+    def card_count(self):
+        return sum(row["q"] for row in self.cards if row["b"] != DeckSlot.Board.SIDEBOARD)

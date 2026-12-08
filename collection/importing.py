@@ -576,6 +576,10 @@ def sync_deck_from_binder(owner, binder, cards, format_profile, keep_proxies=Fal
         while Deck.objects.filter(owner=owner, name=name).exists():
             name, n = f"{binder} ({n})", n + 1
         deck = Deck.objects.create(owner=owner, name=name, format=format_profile, source_binder=binder)
+    else:
+        from . import history
+
+        history.before_change(deck)
     slots = {(str(s.card_id), s.board): s for s in deck.slots.all()}
     commanders = {cid for (cid, board) in slots if board == DeckSlot.Board.COMMANDER}
     if not commanders and deck.format.has_commander:

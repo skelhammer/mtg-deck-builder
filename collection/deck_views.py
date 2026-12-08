@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from cards.models import COLORS
 
-from . import decklist, importing, ownership, rules
+from . import decklist, history, importing, ownership, rules
 from .mana import mana_check
 from .roles import ANSWERS, BY_KEY, ROLES, SHOWN, card_roles
 from .forms import AddSlotForm, DeckForm, PasteDeckForm, SlotForm
@@ -347,6 +347,7 @@ def deck_from_binder(request):
 def set_commander(request, pk):
     """Move one copy of a main-deck card to the commander board."""
     deck = _get_deck(request, pk)
+    history.before_change(deck)
     slot = get_object_or_404(DeckSlot, pk=request.POST.get("slot") or 0, deck=deck, board=DeckSlot.Board.MAIN)
     with transaction.atomic():
         if slot.quantity > 1:
@@ -390,6 +391,7 @@ def deck_edit(request, pk):
 @require_POST
 def slot_add(request, pk):
     deck = _get_deck(request, pk)
+    history.before_change(deck)
     form = AddSlotForm(request.POST)
     if not form.is_valid():
         messages.error(request, "Enter a card name and quantity.")
@@ -419,6 +421,7 @@ def slot_add(request, pk):
 def slot_step(request, pk, slot_pk):
     """One more or one fewer copy of a deck card; at zero it leaves the deck."""
     deck = _get_deck(request, pk)
+    history.before_change(deck)
     slot = get_object_or_404(DeckSlot.objects.select_related("card"), pk=slot_pk, deck=deck)
     try:
         delta = int(request.POST.get("delta", 0))
@@ -436,6 +439,7 @@ def slot_step(request, pk, slot_pk):
 @require_POST
 def slot_update(request, pk, slot_pk):
     deck = _get_deck(request, pk)
+    history.before_change(deck)
     slot = get_object_or_404(DeckSlot, pk=slot_pk, deck=deck)
     form = SlotForm(request.POST, instance=slot, prefix=f"s{slot.pk}")
     if form.is_valid():
@@ -454,6 +458,7 @@ def slot_update(request, pk, slot_pk):
 @require_POST
 def slot_remove(request, pk, slot_pk):
     deck = _get_deck(request, pk)
+    history.before_change(deck)
     slot = get_object_or_404(DeckSlot.objects.select_related("card"), pk=slot_pk, deck=deck)
     slot.delete()
     messages.success(request, f"Removed {slot.card.name}.")
@@ -494,6 +499,7 @@ def _save_pasted(owner, data, lines):
         deck = Deck.objects.create(owner=owner, name=data["name"].strip(), format=data["format"])
     else:
         deck = data["deck"]
+        history.before_change(deck)
         if mode == PasteDeckForm.MODE_REPLACE:
             deck.slots.all().delete()
     preferred = decklist.preferred_printings(owner, lines)
@@ -582,3 +588,45 @@ def deck_compare(request):
             "both": sorted((left["names"][n] for n in names_a & names_b), key=lambda s: s.card.name),
         })
     return render(request, "decks/compare.html", context)
+
+
+def deck_history(request, pk):
+    """Saved versions, newest first, each with what changed from it to the next one (or to now)."""
+    from cards.models import Card
+
+    deck = _get_deck(request, pk)
+    versions = list(deck.versions.all())
+    now = history.rows(deck)
+    ids = {r["c"] for v in versions for r in v.cards} | {r["c"] for r in now}
+    cards = {str(c.pk): c for c in Card.objects.filter(pk__in=ids)}
+    board_label = dict(DeckSlot.Board.choices)
+
+    def describe(changes):
+        return [{"card": cards.get(c), "board": board_label.get(b, b) if b != DeckSlot.Board.MAIN else "", "n": n} for c, b, n in changes]
+
+    entries, newer = [], now
+    for v in versions:
+        added, removed = history.diff(v.cards, newer)
+        entries.append({"version": v, "added": describe(sorted(added, key=lambda x: cards[x[0]].name if x[0] in cards else "")),
+                        "removed": describe(sorted(removed, key=lambda x: cards[x[0]].name if x[0] in cards else "")),
+                        "is_now": not added and not removed and newer is now})
+        newer = v.cards
+    return render(request, "decks/history.html", {"deck": deck, "entries": entries, "now_count": sum(r["q"] for r in now if r["b"] != DeckSlot.Board.SIDEBOARD)})
+
+
+@require_POST
+def version_save(request, pk):
+    deck = _get_deck(request, pk)
+    label = request.POST.get("label", "").strip()[:120]
+    history.snapshot(deck, label or "Saved")
+    messages.success(request, f"Saved this version{f' as “{label}”' if label else ''}.")
+    return redirect("decks:history", pk=deck.pk)
+
+
+@require_POST
+def version_restore(request, pk, version_pk):
+    deck = _get_deck(request, pk)
+    version = get_object_or_404(deck.versions, pk=version_pk)
+    history.restore(deck, version)
+    messages.success(request, "The deck is back to that version. What it had before is saved too, so you can undo this.")
+    return redirect("decks:view", pk=deck.pk)

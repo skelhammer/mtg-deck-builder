@@ -48,6 +48,9 @@ def deck_adjust(owner, location, deltas, printings=None):
     deck = linked_deck(owner, location)
     if deck is None:
         return None
+    from . import history
+
+    history.before_change(deck)
     printings = printings or {}
     slots = {}
     for s in deck.slots.all():

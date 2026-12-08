@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}{{ deck.name }}: history{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</nav>
+<div class="pagehead">
+  <div><h1>History</h1><p class="note">The deck's cards are saved before each round of changes (edits, pasted lists, binder moves and imports), so you can see what changed and go back.</p></div>
+</div>
+<form method="post" action="{% url 'decks:version_save' deck.pk %}" class="row savever">{% csrf_token %}
+  <input type="text" name="label" maxlength="120" placeholder="Name this version, e.g. before the upgrade" aria-label="Version name">
+  <button class="btn primary" type="submit">Save this version</button>
+</form>
+
+<ol class="vlist">
+  <li class="ventry now"><div class="vhead"><b>Now</b><span class="muted">{{ now_count }} cards</span></div></li>
+  {% for e in entries %}
+  <li class="ventry">
+    {% if e.added or e.removed %}
+    <div class="vdiff">
+      {% for a in e.added %}<span class="vadd">+{{ a.n }} {% if a.card %}{% url 'cards:detail' a.card.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ a.card.name }}</a>{% else %}a removed card{% endif %}{% if a.board %} <small>({{ a.board }})</small>{% endif %}</span>{% endfor %}
+      {% for r in e.removed %}<span class="vdel">−{{ r.n }} {% if r.card %}{% url 'cards:detail' r.card.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ r.card.name }}</a>{% else %}a removed card{% endif %}{% if r.board %} <small>({{ r.board }})</small>{% endif %}</span>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="vhead">
+      <b>{{ e.version.label|default:"Before changes" }}</b>
+      <span class="muted">{{ e.version.created_at|date:"M j, Y H:i" }} · {{ e.version.card_count }} cards</span>
+      <span class="grow"></span>
+      {% if not e.is_now %}<form method="post" action="{% url 'decks:version_restore' deck.pk e.version.pk %}" data-confirm="Put {{ deck.name }} back to this version? Its cards now are saved first.">{% csrf_token %}<button class="btn sm" type="submit">Go back to this</button></form>{% else %}<span class="badge">same as now</span>{% endif %}
+    </div>
+  </li>
+  {% empty %}
+  <li class="muted">No versions yet. One is saved the next time you change this deck, or save one now.</li>
+  {% endfor %}
+</ol>
+{% endblock %}
