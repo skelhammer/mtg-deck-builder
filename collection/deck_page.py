@@ -9,7 +9,7 @@ from cards.models import COLORS, Token
 from .models import DeckSlot
 from .roles import BY_KEY, SHOWN
 
-GROUPINGS = OrderedDict([("type", "Type"), ("mv", "Mana value"), ("color", "Color"), ("job", "Job"), ("own", "Owned")])
+GROUPINGS = OrderedDict([("type", "Type"), ("mv", "Mana value"), ("color", "Color"), ("job", "Job"), ("tag", "Tag"), ("own", "Owned")])
 SORTS = OrderedDict([("name", "Name"), ("mv", "Mana value"), ("price", "Price")])
 COLOR_NAMES = OrderedDict([("W", "White"), ("U", "Blue"), ("B", "Black"), ("R", "Red"), ("G", "Green"), ("M", "Multicolor"), ("C", "Colorless")])
 CURVE_LABELS = ["0", "1", "2", "3", "4", "5", "6", "7+"]
@@ -36,13 +36,50 @@ def _sorter(sort):
     return lambda s: s.card.name.lower()
 
 
+def prepare(s):
+    """Price and color key of one deck card, as the card views show them."""
+    s.price = unit_price(s)
+    s.line_price = (s.price or 0) * s.quantity
+    s.ck = "L" if s.is_land else color_key(s.card)
+    return s
+
+
+def _group(name, group):
+    return {
+        "name": name,
+        "slots": group,
+        "count": sum(s.quantity for s in group),
+        "value": sum(s.line_price for s in group),
+        "anchor": "g-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"),
+    }
+
+
+def maybe_group(slots, sort="name"):
+    """The maybeboard as one more group (cards being considered; they count for nothing)."""
+    if not slots:
+        return None
+    for s in slots:
+        prepare(s)
+    group = _group("Maybeboard", sorted(slots, key=_sorter(sort)))
+    group["maybe"] = True
+    return group
+
+
+def tag_counts(groups):
+    """[(tag, copies)] across the deck, most used first."""
+    counts = Counter()
+    for g in groups.values():
+        for s in g:
+            for t in s.tags or ():
+                counts[t] += s.quantity
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+
+
 def regroup(groups, by="type", sort="name"):
     """The deck's slots as [{name, slots, count, value}], grouped and sorted the way the page asks."""
     slots = [s for g in groups.values() for s in g]
     for s in slots:
-        s.price = unit_price(s)
-        s.line_price = (s.price or 0) * s.quantity
-        s.ck = "L" if s.is_land else color_key(s.card)
+        prepare(s)
     commander = [s for s in slots if s.board == DeckSlot.Board.COMMANDER]
     side = [s for s in slots if s.board == DeckSlot.Board.SIDEBOARD]
     main = [s for s in slots if s.board == DeckSlot.Board.MAIN]
@@ -70,6 +107,14 @@ def regroup(groups, by="type", sort="name"):
                 buckets[name] = []
             for s in main:
                 put("Lands" if s.is_land else COLOR_NAMES[color_key(s.card)], s)
+        elif by == "tag":
+            for tag in sorted({t for s in main for t in (s.tags or ())}, key=str.lower):
+                buckets[tag] = []
+            for s in main:
+                for t in s.tags or ():
+                    put(t, s)
+                if not s.tags:
+                    put("No tag", s)
         elif by == "job":
             for key in SHOWN:
                 buckets[BY_KEY[key].label] = []
@@ -94,13 +139,7 @@ def regroup(groups, by="type", sort="name"):
             continue
         if not (name == "Commander" and sort == "name"):
             group = sorted(group, key=key)
-        out.append({
-            "name": name,
-            "slots": group,
-            "count": sum(s.quantity for s in group),
-            "value": sum(s.line_price for s in group),
-            "anchor": "g-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"),
-        })
+        out.append(_group(name, group))
     return out
 
 

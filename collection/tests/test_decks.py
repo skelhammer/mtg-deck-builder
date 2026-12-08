@@ -566,3 +566,60 @@ class DeckFoilTests(DeckTestBase):
         page = self.client.get(reverse("decks:view", args=[deck.pk]))
         self.assertContains(page, 'data-foil="etched"')
         self.assertContains(page, "foilfx etched")
+
+
+class TagsMaybeSelectTests(DeckTestBase):
+    def test_tags_group_and_highlight(self):
+        deck = self.deck("Tagged", self.bolt, self.rock)
+        bolt = deck.slots.get(card=self.bolt)
+        self.client.post(reverse("decks:slot_tags", args=[deck.pk, bolt.pk]), {"tags": " combo, Win con ,combo", "next": "view"})
+        bolt.refresh_from_db()
+        self.assertEqual(bolt.tags, ["combo", "Win con"])
+        page = self.client.get(reverse("decks:view", args=[deck.pk]), {"group": "tag"})
+        self.assertContains(page, 'data-tg="combo|Win con"')
+        self.assertContains(page, 'data-hl="tag:combo"')
+        self.assertContains(page, "No tag")
+
+    def test_maybeboard_counts_for_nothing(self):
+        deck = self.deck("Maybe", self.bolt)
+        from collection.models import DeckSlot
+        DeckSlot.objects.create(deck=deck, card=self.rock, board="maybe", quantity=2)
+        self.assertEqual(deck.card_count(), 1)  # the maybeboard is left out
+        self.assertEqual(DeckSlot.all_objects.filter(deck=deck).count(), 2)
+        page = self.client.get(reverse("decks:view", args=[deck.pk]))
+        self.assertContains(page, "Maybeboard")
+        self.assertContains(page, self.rock.name)
+        # Adding the same card to the maybeboard again adds to it.
+        self.client.post(reverse("decks:slot_add", args=[deck.pk]), {"name": self.rock.name, "quantity": "1", "board": "maybe"})
+        self.assertEqual(DeckSlot.all_objects.get(deck=deck, card=self.rock).quantity, 3)
+
+    def test_pasted_maybeboard_section(self):
+        lines = decklist.parse_decklist("Deck\n1 Lightning Bolt\nMaybeboard\n1 Sol Ring")
+        boards = {l.name: l.board for l in lines}
+        self.assertEqual(boards.get("Sol Ring"), "maybe")
+
+    def test_bulk_move_tag_and_remove(self):
+        deck = self.deck("Bulk", self.bolt, self.rock)
+        ids = [str(s.pk) for s in deck.slots.all()]
+        url = reverse("decks:slots_bulk", args=[deck.pk])
+        self.client.post(url, {"slot": ids, "action": "tag", "tag": "cut first", "next": "view"})
+        self.assertEqual({tuple(s.tags) for s in deck.slots.all()}, {("cut first",)})
+        r = self.client.post(url, {"slot": ids[:1], "action": "board:maybe", "next": "view"})
+        self.assertRedirects(r, reverse("decks:view", args=[deck.pk]), fetch_redirect_response=False)
+        self.assertEqual(deck.slots.count(), 1)
+        self.client.post(url, {"slot": ids, "action": "untag", "tag": "Cut First"})
+        self.assertFalse(any(s.tags for s in DeckSlot_all(deck)))
+        self.client.post(url, {"slot": ids, "action": "remove"})
+        self.assertEqual(DeckSlot_all(deck).count(), 0)
+
+    def test_bulk_ignores_other_peoples_cards(self):
+        mine = self.deck("Mine", self.bolt)
+        theirs = self.deck("Theirs", self.rock, user=self.other)
+        slot = theirs.slots.get()
+        self.client.post(reverse("decks:slots_bulk", args=[mine.pk]), {"slot": [slot.pk], "action": "remove"})
+        self.assertTrue(theirs.slots.filter(pk=slot.pk).exists())
+
+
+def DeckSlot_all(deck):
+    from collection.models import DeckSlot
+    return DeckSlot.all_objects.filter(deck=deck)

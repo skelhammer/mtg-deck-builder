@@ -90,7 +90,7 @@
       <button type="button" role="tab" data-view="info" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Info{% if not check.legal or short or wildcards.total %}<i class="tdot" title="Something needs a look"></i>{% endif %}</button>
     </nav>
 
-    {% if not groups %}
+    {% if not groups and not maybe %}
     <p class="muted">This deck is empty. <a href="{% url 'decks:edit' deck.pk %}">Add cards</a> or <a href="{% url 'decks:paste' %}?deck={{ deck.pk }}">paste a list</a>.</p>
     {% else %}
 
@@ -101,7 +101,28 @@
         <label>Qty<input type="number" name="quantity" value="1" min="1" class="qty"></label>
         <label>Board{{ add_form.board }}</label>
         <button class="btn primary" type="submit">Add</button>
+        <button class="btn" type="button" data-select title="Tick several cards, then move, tag or remove them together">Select</button>
         <a class="linkbtn" href="{% url 'decks:edit' deck.pk %}" title="Boards, proxies and house rules">Full editor</a>
+      </form>
+      <datalist id="tagNames">{% for t in tag_names %}<option value="{{ t }}">{% endfor %}</datalist>
+      <form method="post" action="{% url 'decks:slots_bulk' deck.pk %}" class="selbar" data-live hidden>
+        {% csrf_token %}<input type="hidden" name="next" value="view">
+        <span class="selcount"><b data-sel-n>0</b> selected</span>
+        <button class="btn sm" type="button" data-sel-all>All shown</button>
+        <span class="selacts">
+          <select name="action" aria-label="What to do with the selected cards">
+            <option value="board:main">Move to main deck</option>
+            <option value="board:sideboard">Move to sideboard</option>
+            <option value="board:maybe">Move to maybeboard</option>
+            {% if deck.format.has_commander %}<option value="board:commander">Make commander</option>{% endif %}
+            <option value="tag">Add a tag</option>
+            <option value="untag">Remove a tag</option>
+            <option value="remove">Remove from the deck</option>
+          </select>
+          <input type="text" name="tag" list="tagNames" placeholder="Tag" aria-label="Tag" hidden>
+          <button class="btn primary sm" type="submit">Apply</button>
+        </span>
+        <button class="btn sm" type="button" data-sel-done>Done</button>
       </form>
       <div class="dvbar">
         <input id="deckFind" type="search" placeholder="Find a card in this deck" aria-label="Find a card in this deck">
@@ -118,8 +139,8 @@
         </form>
       </div>
       <div class="hlbar" hidden><span>Showing <b data-hl-label></b></span><button class="btn sm" type="button" data-hl-clear>Show every card</button></div>
-      <nav class="gjump" aria-label="Jump to a group">{% for g in shown %}<a href="#{{ g.anchor }}">{{ g.name }} <b>{{ g.count }}</b></a>{% endfor %}</nav>
-      {% if group_by == "job" %}<p class="hint">A card that does more than one job shows in each of them.</p>{% endif %}
+      <nav class="gjump" aria-label="Jump to a group">{% for g in shown %}<a href="#{{ g.anchor }}">{{ g.name }} <b>{{ g.count }}</b></a>{% endfor %}{% if maybe %}<a href="#{{ maybe.anchor }}">Maybeboard <b>{{ maybe.count }}</b></a>{% endif %}</nav>
+      {% if group_by == "job" %}<p class="hint">A card that does more than one job shows in each of them.</p>{% elif group_by == "tag" %}<p class="hint">A card with more than one tag shows under each. Unlock the deck, then tap a card to tag it, or use Select to tag several.</p>{% endif %}
       <div class="dvbody">
         <aside class="dvside" aria-label="Deck charts">
           <div class="dviz">
@@ -161,6 +182,12 @@
             <div class="dcards">{% for slot in g.slots %}{% include "decks/_dcard.html" %}{% endfor %}</div>
           </section>
           {% endfor %}
+          {% if maybe %}
+          <section class="dgroup maybe" id="{{ maybe.anchor }}" data-group="Maybeboard">
+            <h2><span>Maybeboard</span><span class="gmeta"><b>{{ maybe.count }}</b> · considering, not counted</span></h2>
+            <div class="dcards">{% for slot in maybe.slots %}{% include "decks/_dcard.html" %}{% endfor %}</div>
+          </section>
+          {% endif %}
         </div>
       </div>
     </div>
@@ -193,6 +220,13 @@
           <p class="sfoot">Lands, rocks and creatures that can make each color.</p>
           {% else %}<p class="muted">Nothing here makes mana.</p>{% endif %}
         </section>
+
+        {% if tags %}
+        <section class="sbox">
+          <h2>Tags</h2>
+          <ul class="hbars">{% for t, n in tags %}<li data-hl="tag:{{ t }}"><span>{{ t }}</span><b>{{ n }}</b></li>{% endfor %}</ul>
+        </section>
+        {% endif %}
 
         <section class="sbox">
           <h2>Card types</h2>

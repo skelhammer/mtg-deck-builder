@@ -339,6 +339,11 @@ def deck_view(request, pk):
     view_sort = view_sort if view_sort in deck_page.SORTS else "name"
     request.session["deck_group"], request.session["deck_sort"] = view_by, view_sort
     shown = deck_page.regroup(groups, view_by, view_sort)
+    maybe = [annotate_slot(s) for s in DeckSlot.all_objects.filter(deck=deck, board=DeckSlot.Board.MAYBE)
+             .select_related("card", "card__default_printing", "preferred_printing")]
+    for s in maybe:
+        s.state, s.foil = None, s.finish if s.finish != Finish.NONFOIL else foils.get(s.card_id, "")
+    maybe = deck_page.maybe_group(maybe, view_sort)
     prices = deck_page.deck_prices(groups)
     by_name = {s.card.name.lower(): s.card_id for s in slots}
     return render(
@@ -348,6 +353,9 @@ def deck_view(request, pk):
             "deck": deck,
             "groups": groups,
             "shown": shown,
+            "maybe": maybe,
+            "tags": deck_page.tag_counts(groups),
+            "tag_names": tag_names(request.user),
             "group_by": view_by,
             "sort_by": view_sort,
             "groupings": deck_page.GROUPINGS,
@@ -380,6 +388,82 @@ def deck_view(request, pk):
             ],
         },
     )
+
+
+def tag_names(user):
+    """Every tag the user has put on a deck card, for suggestions."""
+    names = set()
+    for tags in DeckSlot.all_objects.filter(deck__owner=user).exclude(tags=[]).values_list("tags", flat=True):
+        names.update(tags)
+    return sorted(names, key=str.lower)
+
+
+def clean_tags(text):
+    """'combo, Win con,combo' -> ['combo', 'Win con']: trimmed, no repeats, at most 12."""
+    out, seen = [], set()
+    for t in (text or "").split(","):
+        t = " ".join(t.split())[:40]
+        if t and t.lower() not in seen:
+            seen.add(t.lower())
+            out.append(t)
+    return out[:12]
+
+
+@require_POST
+def slot_tags(request, pk, slot_pk):
+    deck = _get_deck(request, pk)
+    slot = get_object_or_404(DeckSlot.all_objects, pk=slot_pk, deck=deck)
+    slot.tags = clean_tags(request.POST.get("tags"))
+    slot.save(update_fields=["tags"])
+    return _back(request, deck)
+
+
+@require_POST
+def slots_bulk(request, pk):
+    """Select mode: move, tag or remove several deck cards at once."""
+    deck = _get_deck(request, pk)
+    slots = list(DeckSlot.all_objects.filter(deck=deck, pk__in=request.POST.getlist("slot")).select_related("card"))
+    action = request.POST.get("action", "")
+    if not slots:
+        messages.error(request, "Select some cards first.")
+        return _back(request, deck)
+    history.before_change(deck)
+    n = len(slots)
+    with transaction.atomic():
+        if action == "remove":
+            for s in slots:
+                s.delete()
+            messages.success(request, f"Removed {n} card{'s' if n != 1 else ''}.")
+        elif action.startswith("board:") and action[6:] in DeckSlot.Board.values:
+            board = action[6:]
+            for s in slots:
+                if s.board == board:
+                    continue
+                clash = DeckSlot.all_objects.filter(deck=deck, card=s.card, board=board).exclude(pk=s.pk).first()
+                if clash:
+                    clash.quantity += s.quantity
+                    clash.tags = clean_tags(", ".join(clash.tags + s.tags))
+                    clash.save(update_fields=["quantity", "tags"])
+                    s.delete()
+                else:
+                    s.board = board
+                    s.save(update_fields=["board"])
+            messages.success(request, f"Moved {n} card{'s' if n != 1 else ''} to {DeckSlot.Board(board).label}.")
+        elif action in ("tag", "untag"):
+            tags = clean_tags(request.POST.get("tag"))
+            if not tags:
+                messages.error(request, "Type a tag first.")
+                return _back(request, deck)
+            for s in slots:
+                if action == "tag":
+                    s.tags = clean_tags(", ".join(s.tags + tags))
+                else:
+                    s.tags = [t for t in s.tags if t.lower() not in {x.lower() for x in tags}]
+                s.save(update_fields=["tags"])
+            messages.success(request, f"{'Tagged' if action == 'tag' else 'Untagged'} {n} card{'s' if n != 1 else ''} “{', '.join(tags)}”.")
+        else:
+            messages.error(request, "Pick what to do with the cards.")
+    return _back(request, deck)
 
 
 def _note_link(name, by_name):
@@ -441,6 +525,11 @@ def deck_edit(request, pk):
     deck = _get_deck(request, pk)
     statuses = ownership.slot_statuses(deck)
     groups = grouped_slots(deck, statuses)
+    check = deck_check(deck, groups)["check"]
+    maybe = [annotate_slot(s) for s in DeckSlot.all_objects.filter(deck=deck, board=DeckSlot.Board.MAYBE)
+             .select_related("card", "card__default_printing", "preferred_printing").order_by("card__name")]
+    if maybe:
+        groups["Maybeboard"] = maybe
     for slots in groups.values():
         for slot in slots:
             slot.form = SlotForm(instance=slot, prefix=f"s{slot.pk}")
@@ -455,7 +544,8 @@ def deck_edit(request, pk):
             "total": deck.card_count() - deck.card_count(DeckSlot.Board.SIDEBOARD),
             "identity": deck_identity(deck),
             "short": [] if deck.on_arena else ownership.overcommitted(request.user, deck),
-            "check": deck_check(deck, groups)["check"],
+            "check": check,
+            "tag_names": tag_names(request.user),
         },
     )
 
@@ -482,7 +572,7 @@ def slot_add(request, pk):
         hint = f" Did you mean {', '.join(item.suggestions)}?" if item.suggestions else ""
         messages.error(request, f"No card called “{name}”.{hint}")
         return _back(request, deck)
-    slot, created = DeckSlot.objects.get_or_create(
+    slot, created = DeckSlot.all_objects.get_or_create(
         deck=deck, card_id=item.card_id, board=item.board, defaults={"quantity": item.quantity}
     )
     if not created:
@@ -501,7 +591,7 @@ def slot_step(request, pk, slot_pk):
     """One more or one fewer copy of a deck card; at zero it leaves the deck."""
     deck = _get_deck(request, pk)
     history.before_change(deck)
-    slot = get_object_or_404(DeckSlot.objects.select_related("card"), pk=slot_pk, deck=deck)
+    slot = get_object_or_404(DeckSlot.all_objects.select_related("card"), pk=slot_pk, deck=deck)
     try:
         delta = int(request.POST.get("delta", 0))
     except ValueError:
@@ -519,10 +609,10 @@ def slot_step(request, pk, slot_pk):
 def slot_update(request, pk, slot_pk):
     deck = _get_deck(request, pk)
     history.before_change(deck)
-    slot = get_object_or_404(DeckSlot, pk=slot_pk, deck=deck)
+    slot = get_object_or_404(DeckSlot.all_objects, pk=slot_pk, deck=deck)
     form = SlotForm(request.POST, instance=slot, prefix=f"s{slot.pk}")
     if form.is_valid():
-        clash = DeckSlot.objects.filter(deck=deck, card=slot.card, board=form.cleaned_data["board"]).exclude(pk=slot.pk).first()
+        clash = DeckSlot.all_objects.filter(deck=deck, card=slot.card, board=form.cleaned_data["board"]).exclude(pk=slot.pk).first()
         if clash:
             clash.quantity += form.cleaned_data["quantity"]
             clash.save(update_fields=["quantity"])
@@ -538,7 +628,7 @@ def slot_update(request, pk, slot_pk):
 def slot_remove(request, pk, slot_pk):
     deck = _get_deck(request, pk)
     history.before_change(deck)
-    slot = get_object_or_404(DeckSlot.objects.select_related("card"), pk=slot_pk, deck=deck)
+    slot = get_object_or_404(DeckSlot.all_objects.select_related("card"), pk=slot_pk, deck=deck)
     slot.delete()
     messages.success(request, f"Removed {slot.card.name}.")
     return _back(request, deck)
@@ -584,7 +674,7 @@ def _save_pasted(owner, data, lines):
             deck.slots.all().delete()
     preferred = decklist.preferred_printings(owner, lines)
     for (card_id, board), qty in decklist.slots_from_lines(lines).items():
-        slot, created = DeckSlot.objects.get_or_create(
+        slot, created = DeckSlot.all_objects.get_or_create(
             deck=deck,
             card_id=card_id,
             board=board,

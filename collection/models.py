@@ -1,6 +1,7 @@
 """What a player owns and how it is built into decks."""
 
 from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -119,6 +120,14 @@ class Deck(models.Model):
         return sum(s.quantity for s in self.slots.all() if board is None or s.board == board)
 
 
+class PlayedSlots(models.Manager):
+    """Deck cards that count: the maybeboard (cards being considered) is left out of every
+    count, check, price and export. Use DeckSlot.all_objects to reach it."""
+
+    def get_queryset(self):
+        return super().get_queryset().exclude(board=DeckSlot.Board.MAYBE)
+
+
 class DeckSlot(models.Model):
     """A card in a deck. It names the card, not a copy, so any owned printing can fill it."""
 
@@ -126,6 +135,10 @@ class DeckSlot(models.Model):
         COMMANDER = "commander", "Commander"
         MAIN = "main", "Main deck"
         SIDEBOARD = "sideboard", "Sideboard"
+        MAYBE = "maybe", "Maybeboard"
+
+    objects = PlayedSlots()
+    all_objects = models.Manager()
 
     deck = models.ForeignKey(Deck, on_delete=models.CASCADE, related_name="slots")
     card = models.ForeignKey("cards.Card", on_delete=models.PROTECT, related_name="deck_slots")
@@ -140,8 +153,11 @@ class DeckSlot(models.Model):
     house_rule = models.BooleanField(default=False)
     # Played as a foil (a precon's foil commander, say); shown with the foil look.
     finish = models.CharField(max_length=10, choices=Finish.choices, default=Finish.NONFOIL)
+    # Your own labels for the card in this deck: "combo", "win con", "cut first"...
+    tags = ArrayField(models.CharField(max_length=40), default=list, blank=True)
 
     class Meta:
+        base_manager_name = "all_objects"
         constraints = [
             models.UniqueConstraint(fields=["deck", "card", "board"], name="deckslot_unique"),
             models.CheckConstraint(condition=Q(quantity__gte=1), name="deckslot_quantity_positive"),

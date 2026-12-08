@@ -29,6 +29,7 @@
 {% if deck.format.has_commander and not groups.Commander %}<p class="notice">No commander yet. Set a card's board to <strong>Commander</strong>.</p>{% endif %}
 
 {% include "decks/_rules.html" %}
+<datalist id="tagNames">{% for t in tag_names %}<option value="{{ t }}">{% endfor %}</datalist>
 <input type="search" class="vfilter" placeholder="Find a card in this deck" aria-label="Find a card in this deck" data-filter=".erow">
 {% for group, slots in groups.items %}
 <section class="egroup">
@@ -53,6 +54,7 @@
       {% if slot.not_legal %}<label class="check small" title="Banned or not legal, but your playgroup allows it"><input type="checkbox" name="s{{ slot.pk }}-house_rule" {% if slot.house_rule %}checked{% endif %}> House rule</label>{% endif %}
       <noscript><button class="btn small" type="submit">Save</button></noscript>
     </form>
+    <form method="post" action="{% url 'decks:slot_tags' deck.pk slot.pk %}" class="etags" data-live data-autosubmit>{% csrf_token %}<input type="text" name="tags" value="{{ slot.tags|join:', ' }}" list="tagNames" placeholder="Tags" aria-label="Tags for {{ slot.card.name }}" autocomplete="off"></form>
     <form method="post" action="{% url 'decks:slot_remove' deck.pk slot.pk %}" data-live>{% csrf_token %}<button class="iconlink danger" type="submit" aria-label="Remove {{ slot.card.name }}" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></form>
   </li>
   {% endfor %}

@@ -203,7 +203,14 @@
       b.addEventListener("click", () => { const lock = $("[data-lock]", deckEl); if (lock) lock.click(); setTimeout(() => fillDeckBar(card), 150); });
       const n = document.createElement("b");
       n.textContent = "×" + (card.dataset.q || 1);
-      bar.append(n, b);
+      bar.append(n);
+      if (card.dataset.tg) {
+        const t = document.createElement("span");
+        t.className = "dc-tags";
+        card.dataset.tg.split("|").forEach(x => { const i = document.createElement("i"); i.textContent = x; t.append(i); });
+        bar.append(t);
+      }
+      bar.append(b);
     }
   }
   /* After an edit swaps the page in, keep the pop-up on the same card (or the next one if it left the deck). */
@@ -441,6 +448,44 @@
       toast(open ? "Unlocked: change the deck right here" : "Locked");
     }));
 
+    /* Select mode: tap cards to tick them, then move, tag or remove them together. */
+    const selBar = $(".selbar", deck);
+    if (selBar) {
+      const picked = () => $$(".dcw.picked", deck);
+      const count = () => { $("[data-sel-n]", selBar).textContent = picked().length; };
+      const setSelect = on => {
+        deck.classList.toggle("selecting", on);
+        selBar.hidden = !on;
+        if (!on) picked().forEach(w => w.classList.remove("picked"));
+        count();
+      };
+      $$("[data-select]", deck).forEach(b => b.addEventListener("click", () => { setSelect(!deck.classList.contains("selecting")); setView("cards", true); }));
+      $("[data-sel-done]", selBar).addEventListener("click", () => setSelect(false));
+      $("[data-sel-all]", selBar).addEventListener("click", () => {
+        const shown = $$(".dcw", deck).filter(w => w.offsetParent !== null);
+        const all = shown.every(w => w.classList.contains("picked"));
+        shown.forEach(w => w.classList.toggle("picked", !all));
+        count();
+      });
+      deck.addEventListener("click", e => {
+        if (!deck.classList.contains("selecting")) return;
+        const w = e.target.closest && e.target.closest(".dcw");
+        if (!w || e.target.closest(".dc-edit")) return;
+        e.preventDefault(); e.stopPropagation();
+        w.classList.toggle("picked");
+        count();
+      }, true);
+      const action = $("select[name=action]", selBar), tag = $("input[name=tag]", selBar);
+      action.addEventListener("change", () => { tag.hidden = !["tag", "untag"].includes(action.value); if (!tag.hidden) tag.focus(); });
+      selBar.addEventListener("submit", e => {
+        $$("input[name=slot]", selBar).forEach(i => i.remove());
+        const ids = picked().map(w => w.dataset.slot);
+        if (!ids.length) { e.preventDefault(); e.stopImmediatePropagation(); toast("Tap some cards first"); return; }
+        if (action.value === "remove" && !confirm(`Remove ${ids.length} card${ids.length === 1 ? "" : "s"} from the deck?`)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+        ids.forEach(id => { const i = document.createElement("input"); i.type = "hidden"; i.name = "slot"; i.value = id; selBar.append(i); });
+      });
+    }
+
     const MODES = ["list", "grid", "compact", "stack"];
     const setMode = mode => {
       MODES.forEach(m => deck.classList.remove("deck-mode-" + m));
@@ -548,7 +593,8 @@
        a click keeps it lit; from the Stats or Info tab a click jumps to the cards. */
     let pinned = null;
     const matches = (el, hl) => {
-      const [k, v] = hl.split(":");
+      const k = hl.split(":")[0], v = hl.slice(k.length + 1);
+      if (k === "tag") return (el.dataset.tg || "").split("|").includes(v);
       if (k === "mv") return el.dataset.mv === v;
       if (k === "c") return v === "M" ? (el.dataset.cc || "").length > 1 : v === "C" ? el.dataset.mv !== "land" && !(el.dataset.cc || "") : (el.dataset.c || "").includes(v);
       if (k === "t") return el.dataset.t === v;
@@ -578,7 +624,8 @@
     const hlBar = $(".hlbar", deck);
     const COLOR_WORDS = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green", M: "Multicolor", C: "Colorless" };
     const labelOf = el => {
-      const [k, v] = el.dataset.hl.split(":");
+      const k = el.dataset.hl.split(":")[0], v = el.dataset.hl.slice(k.length + 1);
+      if (k === "tag") return "Tagged “" + v + "”";
       if (k === "mv") return v === "land" ? "Lands" : "Mana value " + (v === "7" ? "7+" : v);
       if (k === "c") return COLOR_WORDS[v] + " cards";
       if (k === "gc") return "Game Changers";

@@ -21,8 +21,11 @@ SECTIONS = {
     "main deck": DeckSlot.Board.MAIN,
     "sideboard": DeckSlot.Board.SIDEBOARD,
     "companion": DeckSlot.Board.SIDEBOARD,
+    "maybeboard": DeckSlot.Board.MAYBE,
+    "maybe": DeckSlot.Board.MAYBE,
+    "considering": DeckSlot.Board.MAYBE,
 }
-IGNORED_SECTIONS = {"about", "maybeboard", "considering", "tokens"}
+IGNORED_SECTIONS = {"about", "tokens"}
 
 # "1 Sol Ring", "1x Sol Ring", "Sol Ring", "1 Sol Ring (CMR) 472", "1 Sol Ring (CMR) 472 *F*"
 LINE = re.compile(
