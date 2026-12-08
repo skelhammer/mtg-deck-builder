@@ -30,10 +30,18 @@ ROLES = [
     Role("protection", "Protection", ("protection",)),
     Role("tutors", "Tutors", ("tutor",), skip_cards=("tutor-land-basic", "tutor-land-to-battlefield", "land-ramp")),
     # A planeswalker's ultimate is not what the brackets mean by mass land denial.
+    # Shown with removal: answers to permanents that already resolved (counters and bounce don't count).
+    Role("answers-artifact", "Artifact answers", ("removal-artifact",), skip_tags=("removal-bounce",)),
+    Role("answers-enchantment", "Enchantment answers", ("removal-enchantment",), skip_tags=("removal-bounce",)),
+    Role("answers-planeswalker", "Planeswalker answers", ("removal-planeswalker",), skip_tags=("removal-bounce",)),
+    # Not shown: used by the mana check's cheap card draw count.
+    Role("cantrip", "Cantrips", ("cantrip",)),
     Role("land-denial", "Mass land denial", ("mass-land-denial",), spells_only=False, skip_types=("Planeswalker",)),
     Role("extra-turns", "Extra turns", ("extra-turn",), spells_only=False),
 ]
 BY_KEY = {r.key: r for r in ROLES}
+SHOWN = ["ramp", "draw", "removal", "wipes", "protection", "tutors"]
+ANSWERS = ["answers-artifact", "answers-enchantment", "answers-planeswalker"]
 
 
 def _closure(slugs, children, by_slug):

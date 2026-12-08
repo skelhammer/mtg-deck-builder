@@ -73,6 +73,8 @@
     <div class="dvbar">
       <div class="seg" role="group" aria-label="Deck view">
         <button type="button" data-view="cards" aria-pressed="true">Cards</button>
+        <button type="button" data-view="mana">Mana</button>
+        <button type="button" data-view="odds">Odds</button>
         <button type="button" data-view="hand">Sample hand</button>
         <button type="button" data-view="text">Text</button>
         {% if deck.notes %}<button type="button" data-view="notes">Notes</button>{% endif %}
@@ -101,6 +103,9 @@
             <div class="jobs"><span class="lbl">What the cards do{% if targets %} <small>· usual range</small>{% endif %}</span>
               {% for j in jobs %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" tabindex="0" title="{{ j.count }} {{ j.label|lower }}{% if j.low is not None %}; most decks run {{ j.low }}–{{ j.high }}{% endif %}"><span>{{ j.label }}</span><b>{{ j.count }}</b>{% if j.low is not None %}<small>{{ j.low }}–{{ j.high }}</small>{% endif %}<i style="--w:{{ j.width }}%"></i></div>{% endfor %}
             </div>
+            {% if targets %}<div class="jobs"><span class="lbl">Answers on the battlefield <small>· 3+ each</small></span>
+              {% for j in answers %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" tabindex="0" title="{{ j.count }} card{{ j.count|pluralize }} that remove {{ j.label|lower }}s already in play (counters and bounce don't count)"><span>{{ j.label }}s</span><b>{{ j.count }}</b><small>{{ j.low }}+</small><i style="--w:{{ j.width }}%"></i></div>{% endfor %}
+            </div>{% endif %}
             <div><span class="lbl">Types</span>
               <div class="tlegend">{% for t in types %}<span data-hl="t:{{ t.type }}" tabindex="0">{{ t.type }} <b>{{ t.count }}</b></span>{% endfor %}{% if check.game_changers %}<span data-hl="gc" tabindex="0" title="{{ check.game_changers|join:', ' }}">Game Changers <b>{{ check.game_changers|length }}</b></span>{% endif %}</div>
             </div>
@@ -148,6 +153,56 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div data-pane="mana" hidden>
+      <div class="managrid">
+        <section class="mbox">
+          <span class="lbl">Lands</span>
+          <p class="mbig mst-{{ mana.land_status }}"><b>{{ mana.lands }}</b> <span>of about {{ mana.target }}</span></p>
+          <p class="note">Frank Karsten's count for this deck: average mana value <b>{{ mana.avg }}</b>{% if mana.cheap %}, and {{ mana.cheap }} cheap card draw or ramp card{{ mana.cheap|pluralize }}, which lower the need a little{% endif %}.{% if mana.land_status == "low" %} Fewer lands means more hands that stall.{% elif mana.land_status == "high" %} A land or two could become spells.{% endif %}</p>
+        </section>
+        <section class="mbox">
+          <span class="lbl">Enters tapped</span>
+          <p class="mbig"><b>{{ mana.tapped|length }}</b> <span>land{{ mana.tapped|length|pluralize }}</span></p>
+          {% if mana.tapped %}<p class="note">{{ mana.tapped|join:", " }}</p>{% endif %}
+          {% if mana.colorless_lands %}<span class="lbl">Make none of the deck's colors</span><p class="note">{{ mana.colorless_lands|join:", " }}</p>{% endif %}
+        </section>
+        {% if mana.colors %}
+        <section class="mbox wide">
+          <span class="lbl">Colored sources</span>
+          <table class="mtable">
+            <thead><tr><th>Color</th><th class="num">Lands</th><th class="num" title="Mana rocks, creatures and other ramp that make this color">+ ramp</th><th class="num" title="Sources to cast the hardest card on curve about 90% of the time">Needs</th><th>Hardest card</th></tr></thead>
+            <tbody>{% for r in mana.colors %}
+              <tr class="mst-{{ r.status }}"><td>{{ r.color|pip }}</td><td class="num"><b>{{ r.lands }}</b></td><td class="num" title="{{ r.other_names|join:', ' }}">{{ r.others|default:"–" }}</td><td class="num">{{ r.need|default:"–" }}</td>
+              <td>{% if r.hardest %}{% url 'cards:detail' r.hardest.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ r.hardest.name }}</a> <span class="cost">{{ r.hardest.mana_cost|mana }}</span>{% else %}<span class="muted">no {{ r.color }} pips</span>{% endif %}</td></tr>
+            {% endfor %}</tbody>
+          </table>
+          <p class="note">Lands that make the color, against Karsten's table for the deck's most demanding card of that color. Ramp that makes the color helps, but can be removed or comes down late.</p>
+        </section>
+        {% endif %}
+      </div>
+    </div>
+
+    <div data-pane="odds" hidden data-odds>
+      {{ odds_cards|json_script:"oddsData" }}
+      <div class="oddsq">
+        <span>Chance to see at least</span>
+        <input type="number" data-o="need" value="1" min="1" max="10" aria-label="How many">
+        <select data-o="what" aria-label="Which cards">
+          <optgroup label="A kind of card">{% for k, l in odds_roles %}<option value="{% if k == 'land' %}land{% else %}role:{{ k }}{% endif %}">{{ l }}</option>{% endfor %}</optgroup>
+          <optgroup label="A card">{% for c in odds_cards|dictsort:"n" %}{% if not c.l %}<option value="card:{{ c.n }}">{{ c.n }}</option>{% endif %}{% endfor %}</optgroup>
+        </select>
+        <span>by turn</span>
+        <input type="number" data-o="turn" value="3" min="1" max="20" aria-label="Turn">
+        <select data-o="draw" aria-label="Play or draw"><option value="0">on the play</option><option value="1">on the draw</option></select>
+      </div>
+      <p class="oddsout"><b data-o-out>–</b> <span class="note" data-o-detail></span></p>
+      <span class="lbl">By turn</span>
+      <div class="oddsturns" data-o-turns></div>
+      <span class="lbl">Lands in your opening seven</span>
+      <div class="oddsturns hand" data-o-hand></div>
+      <p class="hint">Counts the {{ odds_cards|length }} different cards in the library (the commander starts in the command zone). No mulligans, no card draw.</p>
     </div>
 
     <div data-pane="hand" hidden>

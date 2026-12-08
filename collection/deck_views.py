@@ -13,7 +13,8 @@ from django.views.decorators.http import require_POST
 from cards.models import COLORS
 
 from . import decklist, importing, ownership, rules
-from .roles import ROLES, card_roles
+from .mana import mana_check
+from .roles import ANSWERS, BY_KEY, ROLES, SHOWN, card_roles
 from .forms import AddSlotForm, DeckForm, PasteDeckForm, SlotForm
 from .models import Deck, DeckSlot, Finish, FormatProfile, OwnedCopy
 
@@ -257,15 +258,22 @@ def deck_check(deck, groups):
         types[slot.ptype] += slot.quantity
     lands = sum(s.quantity for s in played if s.is_land)
     targets = settings.COMMANDER_DECK_TARGETS if deck.format.has_commander and deck.format.deck_size >= 100 else {}
-    jobs = []
-    for key, label, n, hl in [("lands", "Lands", lands, "mv:land")] + [(r.key, r.label, counts[r.key], f"role:{r.key}") for r in ROLES if r.key not in ("land-denial", "extra-turns")]:
+    def job(key, label, n, hl):
         low, high = targets.get(key, (None, None))
         status = "" if low is None else "is-low" if n < low else "is-high" if n > high else "is-ok"
-        jobs.append({"key": key, "label": label, "count": n, "low": low, "high": high, "status": status, "hl": hl,
-                     "width": min(100, round(n / (high or max(n, 1)) * 100))})
+        return {"key": key, "label": label, "count": n, "low": low, "high": high if high != 99 else None, "status": status, "hl": hl,
+                "width": min(100, round(n / ((high if high != 99 else low) or max(n, 1)) * 100))}
+
+    jobs = [job("lands", "Lands", lands, "mv:land")] + [job(k, BY_KEY[k].label, counts[k], f"role:{k}") for k in SHOWN]
+    answers = [job(k, BY_KEY[k].label.split()[0], counts[k], f"role:{k}") for k in ANSWERS]
     return {
         "check": check,
         "jobs": jobs,
+        "answers": answers,
+        "odds_cards": [
+            {"n": s.card.name, "q": s.quantity, "r": sorted(roles.get(s.card_id, ())), "l": s.is_land}
+            for s in slots if s.board == DeckSlot.Board.MAIN
+        ],
         "types": [{"type": t, "count": n} for t, n in types.items() if n],
         "targets": bool(targets),
     }
@@ -299,6 +307,8 @@ def deck_view(request, pk):
             "commander_choices": commander_choices(deck, groups),
             "rarities": ["common", "uncommon", "rare", "mythic"],
             **deck_check(deck, groups),
+            "mana": mana_check(deck, [s for g in groups.values() for s in g], deck_identity(deck)),
+            "odds_roles": [("land", "Lands")] + [(k, BY_KEY[k].label) for k in SHOWN],
         },
     )
 

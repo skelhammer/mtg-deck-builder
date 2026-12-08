@@ -812,3 +812,27 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 
 .banbar { align-items: center; gap: 10px 14px; flex-wrap: wrap; }
 .banbar select { width: auto; }
+
+/* Mana and odds tabs */
+.managrid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.mbox { background: var(--panel2); border-radius: var(--r); box-shadow: var(--sh1); padding: 14px 16px; }
+.mbox.wide { grid-column: 1 / -1; }
+.mbig { margin: 2px 0 6px; font-size: 15px; color: var(--muted); }
+.mbig b { font-size: 34px; color: var(--text); letter-spacing: -.02em; }
+.mst-ok b, tr.mst-ok td:nth-child(2) b { color: var(--ok); }
+.mst-low b, tr.mst-low td:nth-child(2) b { color: var(--warn); }
+.mst-close b, tr.mst-close td:nth-child(2) b { color: var(--gold); }
+.mtable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mtable th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 8px; }
+.mtable td { padding: 7px 8px; border-top: 1px solid var(--line); }
+.mtable .num { text-align: right; }
+.oddsq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 15px; }
+.oddsq input[type=number] { width: 70px; }
+.oddsq select { width: auto; max-width: 260px; }
+.oddsout { margin: 14px 0; }
+.oddsout b { font-size: 44px; letter-spacing: -.03em; color: var(--gold); margin-right: 8px; }
+.oddsturns { display: flex; gap: 6px; align-items: flex-end; margin: 0 0 18px; min-height: 96px; }
+.ob { flex: 1; max-width: 64px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; color: var(--muted); }
+.ob i { display: block; width: 100%; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, var(--gold), var(--gold2)); transition: height .4s var(--ease); }
+.ob em { font-style: normal; color: var(--text); font-weight: 600; }
+.oddsturns.hand .ob i { background: linear-gradient(180deg, var(--G), color-mix(in srgb, var(--G) 60%, #000)); }

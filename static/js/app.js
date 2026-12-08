@@ -331,6 +331,35 @@
     $$("[data-view]", deck).forEach(b => b.addEventListener("click", () => smoothly(() => setView(b.dataset.view))));
     setView("cards");
 
+    /* Draw odds: hypergeometric chance of seeing at least N of some cards by a turn. */
+    const odds = $("[data-odds]", deck);
+    if (odds) {
+      const cards = JSON.parse($("#oddsData").textContent);
+      const size = cards.reduce((a, c) => a + c.q, 0);
+      const lf = [0];
+      for (let i = 1; i <= 200; i++) lf[i] = lf[i - 1] + Math.log(i);
+      const choose = (n, k) => (k < 0 || k > n) ? -Infinity : lf[n] - lf[k] - lf[n - k];
+      const exactly = (N, K, n, k) => Math.exp(choose(K, k) + choose(N - K, n - k) - choose(N, n));
+      const atLeast = (N, K, n, need) => { let p = 0; for (let k = need; k <= Math.min(n, K); k++) p += exactly(N, K, n, k); return Math.min(1, p); };
+      const pct = p => p >= 0.995 && p < 1 ? ">99%" : p > 0 && p < 0.005 ? "<1%" : Math.round(p * 100) + "%";
+      const get = k => $(`[data-o="${k}"]`, odds);
+      const count = what => cards.filter(c => what === "land" ? c.l : what.startsWith("role:") ? c.r.includes(what.slice(5)) : c.n === what.slice(5)).reduce((a, c) => a + c.q, 0);
+      const bars = (el, items, scale = 1) => { el.innerHTML = items.map(([label, p]) => `<div class="ob" title="${label}: ${pct(p)}"><i style="height:${Math.max(2, Math.round(p / scale * 56))}px"></i><em>${pct(p)}</em><span>${label}</span></div>`).join(""); };
+      const run = () => {
+        const need = Math.max(1, +get("need").value || 1), turn = Math.max(1, +get("turn").value || 1), onDraw = get("draw").value === "1";
+        const K = count(get("what").value), seen = n => Math.min(size, 7 + n - 1 + (onDraw ? 1 : 0));
+        $("[data-o-out]", odds).textContent = pct(atLeast(size, K, seen(turn), need));
+        $("[data-o-detail]", odds).textContent = `${K} of ${size} cards · ${seen(turn)} seen by turn ${turn}`;
+        bars($("[data-o-turns]", odds), Array.from({ length: 10 }, (_, i) => [`T${i + 1}`, atLeast(size, K, seen(i + 1), need)]));
+      };
+      const lands = count("land");
+      const hand = Array.from({ length: 8 }, (_, k) => [String(k), exactly(size, lands, 7, k)]);
+      bars($("[data-o-hand]", odds), hand, Math.max(...hand.map(h => h[1])) || 1);
+      odds.addEventListener("input", run);
+      odds.addEventListener("change", run);
+      run();
+    }
+
     const find = $("#deckFind");
     if (find) find.addEventListener("input", () => {
       const q = find.value.trim().toLowerCase();

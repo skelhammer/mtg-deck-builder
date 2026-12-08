@@ -174,4 +174,8 @@ COMMANDER_DECK_TARGETS = {
     "removal": (8, 12),
     "wipes": (2, 4),
     "protection": (3, 6),
+    # Answers to a permanent already on the battlefield.
+    "answers-artifact": (3, 99),
+    "answers-enchantment": (3, 99),
+    "answers-planeswalker": (3, 99),
 }
