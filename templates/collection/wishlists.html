@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Wish lists{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'collection:list' %}">Collection</a> ›</nav>
+<div class="pagehead">
+  <div><h1>Wish lists</h1><p class="note">Cards you want but don't own: ManaBox wish-list binders come in on import, a deck can put what it's missing here, and any card page can add one. When you get a card, move it into a binder.</p></div>
+  <div class="actions">
+    <details class="popform"><summary class="btn primary">+ New wish list</summary>
+      <form method="post" action="{% url 'collection:wishlist_new' %}" class="popbody">{% csrf_token %}<input name="name" placeholder="Name" required maxlength="100" aria-label="Wish list name"><button class="btn primary" type="submit">Make it</button></form>
+    </details>
+  </div>
+</div>
+{% if lists %}
+<ul class="wlgrid">
+  {% for wl in lists %}
+  <li><a class="wlcard" href="{% url 'collection:wishlist' wl.pk %}">
+    {% if wl.cover and wl.cover.images %}{% card_img wl.cover "art_crop" 0 as art %}<img class="crop" src="{{ art }}" alt="" loading="lazy">{% else %}<span class="crop"></span>{% endif %}
+    <span class="body"><b>{{ wl.name }}</b><span class="muted small">{{ wl.count }} card{{ wl.count|pluralize }} · {{ wl.total|usd }}</span></span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">No wish lists yet.</p>
+{% endif %}
+{% endblock %}

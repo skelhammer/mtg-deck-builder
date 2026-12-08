@@ -35,6 +35,17 @@
       </form>
     </details>
     {% endif %}
+    <details class="addcopy">
+      <summary>+ Add to a wish list</summary>
+      <form method="post" action="{% url 'collection:wishlist_add_any' %}" class="grid-fields">{% csrf_token %}
+        <input type="hidden" name="card" value="{{ card.pk }}"><input type="hidden" name="next" value="{{ request.path }}">
+        <label>Wish list<input name="list" list="wishlist-names" value="{{ wishlist_names.0|default:'Wish list' }}"></label>
+        <datalist id="wishlist-names">{% for n in wishlist_names %}<option value="{{ n }}">{% endfor %}</datalist>
+        <label>Quantity<input type="number" name="quantity" value="1" min="1" max="99"></label>
+        <label class="check"><input type="checkbox" name="foil"> Foil</label>
+        <button class="btn primary" type="submit">Add</button>
+      </form>
+    </details>
   </section>
   <section class="panel">
     <h2>Tags</h2>

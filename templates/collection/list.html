@@ -6,6 +6,7 @@
 <div class="pagehead">
   <h1>{% if binder %}{% if binder == "-" %}No binder{% else %}{{ binder }}{% endif %}{% else %}Collection{% endif %}</h1>
   <div class="actions">
+    {% if not binder %}<a class="btn" href="{% url 'collection:wishlists' %}">Wish lists</a>{% endif %}
     {% if not binder %}
     <details class="popform">
       <summary class="btn">+ New binder</summary>

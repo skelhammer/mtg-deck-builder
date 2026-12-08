@@ -47,6 +47,7 @@
             <a href="{% url 'decks:compare' %}?a={{ deck.pk }}">Compare with another deck</a>
             <a href="{% url 'decks:settings' deck.pk %}">Settings</a>
             <a href="{% url 'cards:search' %}?{{ find_query }}">Find cards for this deck</a>
+            <form method="post" action="{% url 'collection:wishlist_from_deck' deck.pk %}">{% csrf_token %}<button type="submit">Put the cards I'm missing on a wish list</button></form>
           </div>
         </details>
         {% if deck.source_binder %}<form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ deck.source_binder }}"><button class="btn" type="submit" title="Match the cards now in the “{{ deck.source_binder }}” binder">Update from binder</button></form>{% endif %}

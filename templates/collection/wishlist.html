@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}{{ wl.name }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'collection:list' %}">Collection</a> › <a href="{% url 'collection:wishlists' %}">Wish lists</a> ›</nav>
+<div class="pagehead">
+  <div><h1>{{ wl.name }}</h1><p class="note">{{ count }} card{{ count|pluralize }} · about {{ total|usd }} at the cheapest prices</p></div>
+  <div class="actions">
+    <details class="popform"><summary class="btn">Rename</summary>
+      <form method="post" action="{% url 'collection:wishlist_rename' wl.pk %}" class="popbody">{% csrf_token %}<input name="name" value="{{ wl.name }}" required maxlength="100" aria-label="New name"><button class="btn primary" type="submit">Rename</button></form>
+    </details>
+    <form method="post" action="{% url 'collection:wishlist_delete' wl.pk %}" data-confirm="Delete the wish list {{ wl.name }}?">{% csrf_token %}<button class="btn" type="submit">Delete</button></form>
+  </div>
+</div>
+<form method="post" action="{% url 'collection:wishlist_add' wl.pk %}" class="panel addcard row" data-live data-refocus="name">{% csrf_token %}
+  <label class="grow">Add a card{% include "partials/_suggest.html" %}</label>
+  <label>Qty<input type="number" name="quantity" value="1" min="1" max="99"></label>
+  <label class="check"><input type="checkbox" name="foil"> Foil</label>
+  <button class="btn primary" type="submit">Add</button>
+</form>
+<datalist id="binder-names">{% for n in binder_names %}<option value="{{ n }}">{% endfor %}</datalist>
+<ul class="witems">
+  {% for i in items %}{% url 'cards:detail' i.card_id as u %}
+  <li class="witem">
+    <a href="{{ u }}" data-panel="{{ u }}panel/">{% if i.shown_printing.images %}<img src="{% card_img i.shown_printing 'small' 0 %}" alt="" loading="lazy" width="146" height="204">{% endif %}</a>
+    <span class="wname"><a href="{{ u }}" data-panel="{{ u }}panel/"><b>{{ i.card.name }}</b></a><small>{% if i.printing %}{{ i.printing.set_code|upper }} #{{ i.printing.collector_number }}{% else %}any version{% endif %}{% if i.foil %} · foil{% endif %}{% if i.owned %} · <span class="ok">you own {{ i.owned }}</span>{% endif %}</small></span>
+    <form method="post" action="{% url 'collection:wishitem_step' i.pk %}" class="stepper" data-live>{% csrf_token %}<button type="submit" name="delta" value="-1" aria-label="One fewer">−</button><b>{{ i.quantity }}</b><button type="submit" name="delta" value="1" aria-label="One more">+</button></form>
+    <span class="wprice">{{ i.total|usd }}{% if i.quantity > 1 %}<br><small class="muted">{{ i.price|usd }} each</small>{% endif %}</span>
+    <form method="post" action="{% url 'collection:wishitem_got' i.pk %}" class="wgot" data-live>{% csrf_token %}
+      <span class="small muted">Got it →</span>
+      {% include "collection/_binder_pick.html" %}
+      <button class="btn sm" type="submit">Move to collection</button>
+    </form>
+  </li>
+  {% empty %}
+  <li class="muted">Nothing on this list yet.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

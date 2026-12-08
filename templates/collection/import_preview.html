@@ -34,7 +34,7 @@
     <div class="stat"><span class="num">{{ plan.unchanged }}</span><span class="lbl">unchanged</span></div>
     <div class="stat"><span class="num {% if plan.unmatched %}bad{% endif %}">{{ plan.unmatched|length }}</span><span class="lbl">need a match</span></div>
   </div>
-  {% if plan.wishlist or plan.proxies %}<p class="muted small">{% if plan.wishlist %}{{ plan.wishlist }} wish-list row{{ plan.wishlist|pluralize }} skipped (not owned). {% endif %}{% if plan.proxies %}{{ plan.proxies }} prox{{ plan.proxies|pluralize:"y,ies" }} not counted as owned.{% endif %}</p>{% endif %}
+  {% if plan.wishlist or plan.proxies %}<p class="muted small">{% if plan.wishlist %}{{ plan.wishlist }} wish-list row{{ plan.wishlist|pluralize }} go to your <a href="{% url 'collection:wishlists' %}">wish lists</a>, not the collection. {% endif %}{% if plan.proxies %}{{ plan.proxies }} prox{{ plan.proxies|pluralize:"y,ies" }} not counted as owned.{% endif %}</p>{% endif %}
 
   {% if binder_rows %}
   <section>

@@ -198,3 +198,35 @@ class DeckVersion(models.Model):
     @property
     def card_count(self):
         return sum(row["q"] for row in self.cards if row["b"] != DeckSlot.Board.SIDEBOARD)
+
+
+class WishList(models.Model):
+    """Cards wanted but not owned: ManaBox wish-list binders, a deck's buy list, or anything added by hand."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="wishlists")
+    name = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["owner", "name"], name="wishlist_unique_name")]
+
+    def __str__(self):
+        return self.name
+
+
+class WishItem(models.Model):
+    wishlist = models.ForeignKey(WishList, on_delete=models.CASCADE, related_name="items")
+    card = models.ForeignKey("cards.Card", on_delete=models.CASCADE, related_name="+")
+    # A particular version, or any version when empty.
+    printing = models.ForeignKey("cards.Printing", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    quantity = models.PositiveSmallIntegerField(default=1)
+    foil = models.BooleanField(default=False)
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["card__name"]
+        constraints = [models.UniqueConstraint(fields=["wishlist", "card", "foil"], name="wishitem_unique")]
+
+    def __str__(self):
+        return f"{self.quantity}x {self.card.name}"

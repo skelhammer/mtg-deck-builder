@@ -918,3 +918,22 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .playerforms h2 { margin-top: 0; font-size: 17px; }
 .others { margin: 0 0 8px; }
 @media (max-width: 520px) { .players th:nth-child(3), .players td:nth-child(3) { display: none; } .players th, .players td { padding: 9px 8px; } }
+.morelist form { margin: 0; }
+.morelist button { all: unset; display: block; padding: 8px 12px; border-radius: 8px; color: var(--text); cursor: pointer; }
+.morelist button:hover { background: var(--panel2); }
+
+/* Wish lists */
+.wlgrid { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.wlcard { display: block; border-radius: var(--r); overflow: hidden; background: var(--panel); box-shadow: var(--sh1); color: var(--text); transition: transform var(--t), box-shadow var(--t); }
+.wlcard:hover { transform: translateY(-2px); box-shadow: var(--sh2); text-decoration: none; }
+.wlcard .crop { width: 100%; aspect-ratio: 16 / 7; object-fit: cover; display: block; background: var(--bg2); }
+.wlcard .body { padding: 10px 14px; display: grid; gap: 2px; }
+.witems { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.witem { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto; gap: 6px 12px; align-items: center; padding: 8px 10px; border-radius: var(--r2); background: var(--panel); box-shadow: var(--sh1); }
+.witem img { width: 52px; height: auto; border-radius: 4px; }
+.witem .wname { display: grid; min-width: 0; }
+.witem .wname small { color: var(--muted); }
+.witem .wprice { text-align: right; font-variant-numeric: tabular-nums; }
+.witem .wgot { grid-column: 2 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.witem .wgot select, .witem .wgot input { width: auto; max-width: 200px; }
+@media (min-width: 900px) { .witem { grid-template-columns: 52px minmax(0, 1fr) auto auto minmax(280px, auto); } .witem .wgot { grid-column: auto; justify-content: flex-end; } }

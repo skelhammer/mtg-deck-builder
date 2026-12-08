@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import views, wish_views
 
 app_name = "collection"
 
@@ -18,4 +18,14 @@ urlpatterns = [
     path("import/<int:pk>/", views.import_preview, name="import_preview"),
     path("import/<int:pk>/cancel/", views.import_cancel, name="import_cancel"),
     path("warnings/", views.ownership_warnings, name="warnings"),
+    path("wishlists/", wish_views.wishlist_index, name="wishlists"),
+    path("wishlists/new/", wish_views.wishlist_new, name="wishlist_new"),
+    path("wishlists/add/", wish_views.wishlist_add, name="wishlist_add_any"),
+    path("wishlists/<int:pk>/", wish_views.wishlist_detail, name="wishlist"),
+    path("wishlists/<int:pk>/add/", wish_views.wishlist_add, name="wishlist_add"),
+    path("wishlists/<int:pk>/rename/", wish_views.wishlist_rename, name="wishlist_rename"),
+    path("wishlists/<int:pk>/delete/", wish_views.wishlist_delete, name="wishlist_delete"),
+    path("wishlists/item/<int:pk>/step/", wish_views.wishitem_step, name="wishitem_step"),
+    path("wishlists/item/<int:pk>/got/", wish_views.wishitem_got, name="wishitem_got"),
+    path("wishlists/from-deck/<int:deck_pk>/", wish_views.wishlist_from_deck, name="wishlist_from_deck"),
 ]

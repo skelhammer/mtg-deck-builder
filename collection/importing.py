@@ -614,7 +614,13 @@ def sync_deck_from_binder(owner, binder, cards, format_profile, keep_proxies=Fal
 @transaction.atomic
 def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None):
     """Write the plan. ``deck_binders`` maps binder name -> FormatProfile for binders that are decks."""
+    from . import wishlists
+
     owner = batch.owner
+    wish_rows = [r for r in rows_from_json(batch.rows) if not r.owned]
+    if plan.scope == SCOPE_NEW:
+        wish_rows = [r for r in wish_rows if (parse_added(r.added) or plan.cutoff) > plan.cutoff]
+    wishlists.import_rows(owner, wish_rows, replace=plan.scope != SCOPE_NEW)
     to_write = [
         OwnedCopy(
             owner=owner,
