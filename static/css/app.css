@@ -1316,3 +1316,20 @@ main:has(.dlgroup):not(:has(.decklist > li:not(.findoff))) .dnone { display: blo
 }
 .foiltoggle { border: 0; cursor: pointer; font: inherit; font-size: 12px; }
 .foiltoggle[aria-pressed="true"] { background: linear-gradient(90deg, #ffd6e7, #cfe8ff, #d7f7dc); color: #222; box-shadow: none; }
+
+/* Explore: every precon deck */
+.xfilters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.xfilters input[type=search] { flex: 1 1 260px; }
+.xfilters select { width: auto; }
+.xkinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.xkinds .chip b { color: var(--muted); font-weight: 600; }
+.xkinds .chip.on { box-shadow: 0 0 0 1.5px var(--gold); }
+.xbar { display: inline-block; vertical-align: middle; width: 54px; height: 5px; margin-left: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--ok) var(--p), var(--line) var(--p)); }
+.xhead { position: relative; overflow: hidden; display: flex; gap: 18px; padding: 22px; margin-bottom: 18px; }
+.xhead .xart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .22; mask-image: linear-gradient(90deg, transparent, #000 60%); }
+.xhead .xbody { position: relative; }
+.xhead h1 { margin: 0 0 4px; }
+.xhead .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.xhead .actions form { margin: 0; }
+.cardgrid li.xmissing > a img { filter: grayscale(.55) brightness(.8); }
+.dc-art.foilfx::after { background-size: 70px 70px, 300% 300%, 400% 400%; opacity: .26; }

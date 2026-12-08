@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import ai_views, export
+from . import ai_views, export, precon_views
 from . import deck_views as views
 
 app_name = "decks"
@@ -11,6 +11,10 @@ urlpatterns = [
     path("paste/", views.deck_paste, name="paste"),
     path("from-binder/", views.deck_from_binder, name="from_binder"),
     path("compare/", views.deck_compare, name="compare"),
+    path("explore/", precon_views.explore, name="explore"),
+    path("explore/<str:file_name>/", precon_views.precon_view, name="precon"),
+    path("explore/<str:file_name>/copy/", precon_views.precon_copy, name="precon_copy"),
+    path("explore/<str:file_name>/own/", precon_views.precon_own, name="precon_own"),
     path("<int:pk>/commander/", views.set_commander, name="set_commander"),
     path("<int:pk>/", views.deck_view, name="view"),
     path("<int:pk>/edit/", views.deck_edit, name="edit"),

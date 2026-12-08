@@ -5,7 +5,7 @@
 {% block content %}
 <div class="pagehead">
   <h1>Decks</h1>
-  <div class="actions"><a class="btn" href="{% url 'cards:banned' %}">Ban list</a> <a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a></div>
+  <div class="actions"><a class="btn" href="{% url 'decks:explore' %}">Explore precons</a> <a class="btn" href="{% url 'cards:banned' %}">Ban list</a> <a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a></div>
 </div>
 {% if short %}
 <p class="notice warn">{{ short|length }} card{{ short|length|pluralize }} {{ short|length|pluralize:"is,are" }} used in more decks than you own. <a href="{% url 'collection:warnings' %}">See which</a></p>

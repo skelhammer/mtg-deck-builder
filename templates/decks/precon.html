@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}{{ precon.name }}{% endblock %}
+{% block main_class %}page wide{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:explore' %}">Explore</a> ›</p>
+<section class="panel xhead">
+  {% if precon.cover and precon.cover.images %}{% card_img precon.cover "art_crop" 0 as src %}<img class="xart" src="{{ src }}" alt="" aria-hidden="true">{% endif %}
+  <div class="xbody">
+    <h1>{{ precon.name }}</h1>
+    <p class="muted">{{ precon.kind }} · {{ precon.set_code|upper }}{% if precon.released_at %} · {{ precon.released_at|date:"F j, Y" }}{% endif %} · {{ precon.card_count }} cards{% if value %} · about {{ value|usd }}{% endif %}</p>
+    <p>You own <b>{{ have }}</b> of its {{ need }} cards{% if missing %}, <a href="#missing">{{ short }} missing</a>{% else %}: all of them{% endif %}.</p>
+    <div class="actions">
+      <form method="post" action="{% url 'decks:precon_copy' precon.pk %}">{% csrf_token %}<button class="btn primary" type="submit">Copy to my decks</button></form>
+      <form method="post" action="{% url 'decks:precon_own' precon.pk %}" data-confirm="Add all {{ need }} cards of {{ precon.name }} to your collection, in a binder called “{{ precon.name|truncatechars:100 }}”?">{% csrf_token %}<button class="btn" type="submit" title="You bought this deck: add its cards to your collection">I own it: add to collection</button></form>
+    </div>
+    {% if binder_exists %}<p class="small muted">Your collection has a binder called “{{ precon.name|truncatechars:100 }}”: a copy of this deck will use it.</p>{% endif %}
+  </div>
+</section>
+{% for group, rows in groups.items %}
+<h2 class="fmt-title">{{ group }} · {{ rows|length }}</h2>
+<ul class="cardgrid">
+  {% for r in rows %}{% url 'cards:detail' r.card_id as detail_url %}
+  <li class="{% if r.finish != 'nonfoil' %}foil {% endif %}{% if r.own < r.quantity %}xmissing{% endif %}">
+    <a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" title="{{ r.card.name }}"{% if r.finish != "nonfoil" %} class="foilfx{% if r.finish == 'etched' %} etched{% endif %}" data-foil="{{ r.finish }}"{% endif %}>
+      {% if r.shown and r.shown.images %}{% card_img r.shown "normal" 0 as src %}<img src="{{ src }}" alt="{{ r.card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ r.card.name }}</span>{% endif %}
+    </a>
+    {% if r.quantity > 1 %}<b class="pqty">×{{ r.quantity }}</b>{% endif %}
+    {% if r.price is not None %}<span class="pprice{% if r.finish != 'nonfoil' %} foil{% endif %}">{% if r.finish != "nonfoil" %}F {% endif %}{{ r.price|usd }}</span>{% endif %}
+    <span class="cap">{% if r.shown %}{{ r.shown.set_code|upper }} #{{ r.shown.collector_number }} · {% endif %}{% if r.own >= r.quantity %}<span class="ok">you own {{ r.own }}</span>{% elif r.own %}<span class="warn">you own {{ r.own }}</span>{% else %}<span class="bad">not owned</span>{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endfor %}
+{% if missing %}
+<h2 class="fmt-title" id="missing">Missing · {{ short }}</h2>
+<pre class="pre">{% for r in missing %}{{ r.short }} {{ r.card.name }}
+{% endfor %}</pre>
+{% endif %}
+{% endblock %}

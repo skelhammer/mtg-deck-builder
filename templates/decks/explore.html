@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Explore precons{% endblock %}
+{% block main_class %}page wide{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> ›</p>
+<div class="pagehead">
+  <div>
+    <h1>Explore</h1>
+    <p class="muted">Every precon deck ever sold: {{ total|default:0 }} of them, from Commander decks to Secret Lair drops. Copy one to your decks, or add one you bought to your collection.</p>
+  </div>
+</div>
+{% if not total %}
+<div class="notice"><p>The precon list hasn't been loaded yet. It loads with the next card-data update, or run <code>manage.py sync_precons</code>.</p></div>
+{% else %}
+<form method="get" class="xfilters" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Deck name, set code, or a card in it" aria-label="Search precons">
+  <select name="kind" aria-label="Kind of deck" data-autosubmit>
+    <option value="">All kinds</option>
+    {% for k in kinds %}<option value="{{ k.kind }}" {% if k.kind == kind %}selected{% endif %}>{{ k.kind }} ({{ k.n }})</option>{% endfor %}
+  </select>
+  <select name="sort" aria-label="Sort" data-autosubmit>
+    {% for v, l in sorts.items %}<option value="{{ v }}" {% if v == sort %}selected{% endif %}>{{ l }}</option>{% endfor %}
+  </select>
+  <button class="btn primary" type="submit">Search</button>
+</form>
+<div class="xkinds">
+  <a class="chip{% if not kind %} on{% endif %}" href="?q={{ q|urlencode }}&sort={{ sort }}">All</a>
+  {% for k in kinds|slice:":8" %}<a class="chip{% if k.kind == kind %} on{% endif %}" href="?q={{ q|urlencode }}&sort={{ sort }}&kind={{ k.kind|urlencode }}">{{ k.kind }} <b>{{ k.n }}</b></a>{% endfor %}
+</div>
+<p class="muted small">{{ page.paginator.count }} deck{{ page.paginator.count|pluralize }}</p>
+{% if page.object_list %}
+<ul class="decklist">
+  {% for p in page %}
+  <li>
+    <a class="deckcard" href="{% url 'decks:precon' p.pk %}">
+      {% if p.cover and p.cover.images %}{% card_img p.cover "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}
+      <span class="body">
+        <strong><span>{{ p.name }}</span></strong>
+        <span class="muted small">{{ p.kind }} · {{ p.set_code|upper }}{% if p.released_at %} · {{ p.released_at|date:"M Y" }}{% endif %}</span>
+        <span class="small">{{ p.card_count }} cards · {% if p.owned %}you own {{ p.owned }} of {{ p.unique_cards }} <span class="xbar" style="--p: {{ p.pct }}%" aria-hidden="true"></span>{% else %}<span class="muted">you own none yet</span>{% endif %}</span>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% include "partials/pager.html" %}
+{% else %}
+<p class="muted">No precon matches.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

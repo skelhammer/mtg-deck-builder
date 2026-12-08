@@ -85,6 +85,7 @@ flowchart LR
 | `FormatProfile` | slug, deck_size, deck_size_exact, copy_limit, has_commander, uses_color_identity, sideboard_size, legality_key | Commander and Standard are seeded by a migration. |
 | `OwnedCopy` | owner, printing, quantity, condition (NM/LP/MP/HP/DMG), finish (nonfoil/foil/etched), language, location | Unique per owner + printing + condition + finish + language + location. Location is the binder or box. |
 | `Deck` | owner, name, format, target_bracket, upgrade_budget, per_card_cap, source_binder | `source_binder` links a deck to the ManaBox binder it is imported from. |
+| `Precon`, `PreconCard` | name, set_code, kind, released_at, card_count, cover; card, printing, board, quantity, finish | Every precon deck ever sold, from MTGJSON. Reference data like cards, replaced on each load. |
 | `DeckSlot` | deck, card, board (commander/main/sideboard), quantity, preferred_printing, is_proxy, house_rule, finish (nonfoil/foil/etched) | References the card, not a copy, so any owned printing can fill it. |
 | `ImportBatch` | owner, filename, status, has_binders, rows (JSON), summary | A parsed, matched upload waiting for confirmation; the preview is recomputed from it. |
 | `ImportAlias` | owner, name, set_code, collector_number, printing | A hand-picked match for a row the importer couldn't match, reused on the next import. |
@@ -207,6 +208,7 @@ Other screens:
 
 - **Collection:** a ring shows the collection's value split by binder (the ManaBox location), with one tile per binder showing its most valuable card's art. It has a list view and a pictures view showing price and quantity.
 - **Card page:** an art banner, then one row per printing, each with its picture, its normal and foil price, and how many you own, with a filter by set.
+- **Explore (precons):** every preconstructed deck ever sold, from MTGJSON's deck files (`AllDeckFiles.tar.xz`, about 150 MB). A real card sync loads it at most once a week (`manage.py sync_precons --force` loads it now): the archive is downloaded to `data/` (gitignored), read as a stream, and deleted; only `Precon` (name, kind, set, date, cover printing) and `PreconCard` (card, printing, board, quantity, finish) rows are kept, linked to our cards. Decks with no card we know are skipped. A precon can be copied to your decks (Commander decks as Commander, Brawl precons as Historic Brawl, the rest as Casual) or added to your collection as a binder named after it; a copy made after that uses the binder.
 - **Foils:** foil and etched copies get a simulated foil look on their pictures (CSS only: a holographic rainbow or a silver sheen, a band of light and fine glitter, drifting on its own and following the pointer). A deck card looks foil when it is marked foil in the editor, when the deck's binder holds a foil copy, or (no binder) when every copy you own is foil. The card pop-up has a Foil button to preview any printing that comes in foil.
 - **Search results:** each card shows its cheapest price and how many you own.
 - **Deck page:** a sample hand on the Test tab: draw 7, mulligan, or draw a card.

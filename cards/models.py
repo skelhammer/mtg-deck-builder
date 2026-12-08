@@ -3,6 +3,7 @@
 from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
+from django.utils import timezone
 
 COLORS = ["W", "U", "B", "R", "G"]
 
@@ -251,3 +252,43 @@ class Ruling(models.Model):
 
     def __str__(self):
         return self.comment[:60]
+
+
+class Precon(models.Model):
+    """A deck as Wizards sold it: every theme deck, Commander deck, Secret Lair drop and so on.
+
+    From MTGJSON's deck files (https://mtgjson.com), downloaded at sync time and never committed.
+    """
+
+    file_name = models.CharField(max_length=150, primary_key=True)  # MTGJSON's id for the deck
+    name = models.CharField(max_length=200)
+    set_code = models.CharField(max_length=12)
+    kind = models.CharField(max_length=60)  # "Commander Deck", "Theme Deck", "Secret Lair Drop"...
+    released_at = models.DateField(null=True, blank=True)
+    card_count = models.PositiveIntegerField(default=0)
+    unique_cards = models.PositiveIntegerField(default=0)
+    cover = models.ForeignKey(Printing, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    loaded_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-released_at", "name"]
+        indexes = [models.Index(fields=["kind"])]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def has_commander(self):
+        return self.cards.filter(board="commander").exists()
+
+
+class PreconCard(models.Model):
+    precon = models.ForeignKey(Precon, on_delete=models.CASCADE, related_name="cards")
+    card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name="+")
+    printing = models.ForeignKey(Printing, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    board = models.CharField(max_length=10, default="main")  # commander / main / sideboard
+    quantity = models.PositiveSmallIntegerField(default=1)
+    finish = models.CharField(max_length=10, default="nonfoil")  # nonfoil / foil / etched
+
+    class Meta:
+        indexes = [models.Index(fields=["card"])]

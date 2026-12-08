@@ -516,6 +516,13 @@ def run_sync(sync_log, client=None, force=False):
         taggings = import_oracle_tags(paths["oracle_tags"], progress)
         if "rulings" in paths:
             import_rulings(paths["rulings"], progress)
+        if owns_client:  # a real sync, not a test's stand-in Scryfall
+            try:  # every precon deck ever sold (weekly; a nice-to-have, so a failure doesn't fail the sync)
+                from .precons import sync_precons
+
+                sync_precons(progress)
+            except Exception as exc:
+                log.warning("Precon decks not updated: %s", exc)
         try:  # new prices: note what everyone's collection and decks are worth now
             from collection.values import snapshot_everyone
 
