@@ -45,10 +45,14 @@
   <datalist id="tag-options">{% for t in tag_options %}<option value="{{ t }}">{% endfor %}</datalist>
   <input type="hidden" name="view" value="{{ view }}">
 </form>
+{% if saved %}<div class="saved"><span class="muted small">Saved:</span>{% for s in saved %}<span class="chip savedchip"><a href="?{{ s.query }}">{{ s.name }}</a><form method="post" action="{% url 'cards:search_forget' s.pk %}" data-confirm="Forget the saved search {{ s.name }}?">{% csrf_token %}<button type="submit" aria-label="Forget {{ s.name }}" title="Forget">×</button></form></span>{% endfor %}</div>{% endif %}
 
 {% if page %}
 <div class="results-head">
-  <span>{{ page.paginator.count }} card{{ page.paginator.count|pluralize }}</span>
+  <span>{{ page.paginator.count }} card{{ page.paginator.count|pluralize }}
+    <details class="popform inline"><summary class="linkbtn">Save this search</summary>
+      <form method="post" action="{% url 'cards:search_save' %}" class="popbody">{% csrf_token %}<input type="hidden" name="query" value="{{ query }}"><input name="name" maxlength="80" required placeholder="Name it" aria-label="Name for this search"><button class="btn primary" type="submit">Save</button></form>
+    </details></span>
   <span class="toggle">
     <a href="?{{ query }}&view=grid" {% if view == "grid" %}aria-current="true"{% endif %}>Images</a>
     <a href="?{{ query }}&view=list" {% if view == "list" %}aria-current="true"{% endif %}>List</a>

@@ -58,3 +58,22 @@ class RulingTests(DeckTestBase):
         self.assertEqual(Ruling.objects.count(), 1)
         page = self.client.get(reverse("cards:detail", args=[self.bolt.pk]))
         self.assertContains(page, "less on Tuesdays")
+
+
+class SavedSearchTests(DeckTestBase):
+    def test_save_run_and_forget(self):
+        from collection.models import SavedSearch
+
+        response = self.client.post(reverse("cards:search_save"), {"name": "Cheap red", "query": "q=bolt&colors=R&page=3&tag="})
+        saved = SavedSearch.objects.get(owner=self.user)
+        self.assertEqual(saved.query, "q=bolt&colors=R")
+        self.assertRedirects(response, reverse("cards:search") + "?q=bolt&colors=R", fetch_redirect_response=False)
+        page = self.client.get(reverse("cards:search"))
+        self.assertContains(page, "Cheap red")
+        self.client.post(reverse("cards:search_save"), {"name": "Cheap red", "query": "q=rock"})
+        self.assertEqual(SavedSearch.objects.get(owner=self.user).query, "q=rock")
+        other = SavedSearch.objects.create(owner=self.other, name="Theirs", query="q=x")
+        self.assertEqual(self.client.post(reverse("cards:search_forget", args=[other.pk])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("cards:search")), "Theirs")
+        self.client.post(reverse("cards:search_forget", args=[saved.pk]))
+        self.assertFalse(SavedSearch.objects.filter(owner=self.user).exists())

@@ -4,12 +4,13 @@ from django.db.models import Case, F, Max, Q, Sum, Value, When
 from django.db.models.functions import Least
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.cache import patch_cache_control
 from django.views.decorators.http import require_POST
 
 from collection.arena import owned_on_arena
 from collection.forms import AddCopyForm
-from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy
+from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy, SavedSearch
 
 from . import images
 from .models import COLORS, Card, CardTag, OracleTag, Printing, SyncLog
@@ -63,6 +64,7 @@ def search(request):
             "view": "list" if request.GET.get("view") == "list" else "grid",
             "tag_options": popular_tags(),
             "newest_owned": newest_owned(request.user),
+            "saved": list(SavedSearch.objects.filter(owner=request.user)),
         },
     )
 
@@ -265,3 +267,25 @@ def sync_status(request):
             "finished_at": current.finished_at.isoformat() if current.finished_at else None,
         }
     )
+
+
+@require_POST
+def search_save(request):
+    """Keep the current search under a name (saving the same name again replaces it)."""
+    from urllib.parse import parse_qsl, urlencode
+
+    name = request.POST.get("name", "").strip()[:80]
+    pairs = [(k, v) for k, v in parse_qsl(request.POST.get("query", "")) if k not in ("page", "csrfmiddlewaretoken") and v]
+    if not name or not pairs:
+        messages.error(request, "Search for something and give it a name to save it.")
+        return redirect("cards:search")
+    query = urlencode(pairs)
+    SavedSearch.objects.update_or_create(owner=request.user, name=name, defaults={"query": query})
+    messages.success(request, f"Saved the search “{name}”.")
+    return redirect(f"{reverse('cards:search')}?{query}")
+
+
+@require_POST
+def search_forget(request, pk):
+    get_object_or_404(SavedSearch, pk=pk, owner=request.user).delete()
+    return redirect("cards:search")

@@ -300,3 +300,19 @@ class ValueSnapshot(models.Model):
 
     def __str__(self):
         return f"{self.taken_at:%Y-%m-%d} {self.value}"
+
+
+class SavedSearch(models.Model):
+    """A card search kept under a name, to run again in one click."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_searches")
+    name = models.CharField(max_length=80)
+    query = models.CharField(max_length=2000)  # the search page's query string
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["owner", "name"], name="savedsearch_unique_name")]
+
+    def __str__(self):
+        return self.name
