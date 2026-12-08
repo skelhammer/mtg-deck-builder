@@ -15,7 +15,7 @@ import httpx
 from django.conf import settings
 
 API_ROOT = "https://api.scryfall.com"
-ALLOWED_IMAGE_HOSTS = ("cards.scryfall.io",)
+ALLOWED_IMAGE_HOSTS = ("cards.scryfall.io", "svgs.scryfall.io")
 MIN_INTERVAL = 0.11  # seconds between API calls, just under 10/sec
 
 
@@ -58,6 +58,14 @@ class ScryfallClient:
         if response.status_code != 200:
             raise ScryfallError(f"Scryfall bulk-data index returned HTTP {response.status_code}")
         return {entry["type"]: entry for entry in response.json()["data"]}
+
+    def sets(self):
+        """Every set Scryfall knows (one request: the list isn't paged)."""
+        self._throttle()
+        response = self.http.get(f"{API_ROOT}/sets")
+        if response.status_code != 200:
+            raise ScryfallError(f"Scryfall set list returned HTTP {response.status_code}")
+        return response.json()["data"]
 
     def download(self, url, dest: Path, progress=None):
         """Stream a file to disk (atomically, via a .part file). Returns the path."""

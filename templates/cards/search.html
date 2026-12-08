@@ -2,7 +2,7 @@
 {% load mtg %}
 {% block title %}Cards{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Cards</h1><div class="actions">{% if newest_owned %}<a class="btn" href="?since={{ newest_owned|date:'Y-m-d' }}&sort=newest" title="Cards first printed since the newest printing you own ({{ newest_owned|date:'M j, Y' }})">New cards</a>{% endif %}<a class="btn" href="{% url 'cards:banned' %}">Ban list</a><a class="btn" href="{% url 'cards:banned' %}?show=gc">Game Changers</a></div></div>
+<div class="pagehead"><h1>Cards</h1><div class="actions">{% if newest_owned %}<a class="btn" href="?since={{ newest_owned|date:'Y-m-d' }}&sort=newest" title="Cards first printed since the newest printing you own ({{ newest_owned|date:'M j, Y' }})">New cards</a>{% endif %}<a class="btn" href="{% url 'cards:sets' %}">Sets</a><a class="btn" href="{% url 'cards:banned' %}">Ban list</a><a class="btn" href="{% url 'cards:banned' %}?show=gc">Game Changers</a></div></div>
 <form method="get" class="searchform" role="search">
   <div class="row main">
     <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Card name" aria-label="Card name">

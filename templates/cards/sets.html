@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sets{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'cards:search' %}">Cards</a> ›</nav>
+<div class="pagehead"><div><h1>Sets</h1><p class="note">How much of each set you have. {% if anyver %}A card counts if you own any version of it.{% else %}A card counts if you own that set's printing.{% endif %} {{ started }} of these {{ rows|length }} sets started.</p></div></div>
+<form method="get" class="row setfilters">
+  <div class="seg" role="group" aria-label="Kind of set">{% for k, label in kinds %}<a href="?kind={{ k }}{% if mine %}&mine=1{% endif %}{% if anyver %}&any=1{% endif %}"{% if kind == k %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="Find a set" aria-label="Find a set">
+  <label class="check"><input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %} data-autosubmit> Only sets I have cards from</label>
+  <label class="check"><input type="checkbox" name="any" value="1" {% if anyver %}checked{% endif %} data-autosubmit> Count any version</label>
+</form>
+<ul class="setlist">
+  {% for r in rows %}
+  <li><a href="{% url 'cards:set' r.set.code %}{% if anyver %}?any=1{% endif %}">
+    {% if r.set.icon_url %}<img class="seticon" src="{% url 'cards:set_icon' r.set.code %}" alt="" loading="lazy" width="28" height="28">{% else %}<span class="seticon"></span>{% endif %}
+    <span class="setname"><b>{{ r.set.name }}</b><small>{{ r.set.code|upper }}{% if r.set.released_at %} · {{ r.set.released_at|date:"M Y" }}{% endif %}</small></span>
+    <span class="setbar" aria-label="{{ r.pct }}% collected"><i style="width:{{ r.pct }}%"></i></span>
+    <span class="setnum"><b>{{ r.label }}%</b><small>{{ r.have }}/{{ r.total }}</small></span>
+  </a></li>
+  {% empty %}<li class="muted">No sets match.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

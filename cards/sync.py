@@ -19,7 +19,7 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
-from .models import Card, CardTag, OracleTag, Printing, SyncLog
+from .models import Card, CardTag, OracleTag, Printing, Set, SyncLog
 from .scryfall import ScryfallClient, iter_jsonl
 
 log = logging.getLogger(__name__)
@@ -253,6 +253,29 @@ def import_arena_rarities(path, progress=None):
     return sum(1 for oid in current if oid in lowest)
 
 
+def import_sets(client, progress=None):
+    """Store Scryfall's set list: names, types, release dates and icons."""
+    if progress:
+        progress("Updating the set list")
+    rows = [
+        Set(
+            code=s["code"],
+            name=s.get("name", s["code"]),
+            set_type=s.get("set_type", ""),
+            released_at=_date(s.get("released_at")),
+            card_count=s.get("card_count") or 0,
+            parent_code=s.get("parent_set_code", ""),
+            icon_url=s.get("icon_svg_uri", ""),
+            digital=bool(s.get("digital")),
+        )
+        for s in client.sets()
+        if s.get("code")
+    ]
+    fields = ["name", "set_type", "released_at", "card_count", "parent_code", "icon_url", "digital"]
+    Set.objects.bulk_create(rows, update_conflicts=True, unique_fields=["code"], update_fields=fields, batch_size=1000)
+    return len(rows)
+
+
 def link_cards_to_printings(representative):
     """Set each Card's first paper release date and its representative printing.
 
@@ -401,6 +424,10 @@ def run_sync(sync_log, client=None, force=False):
         link_cards_to_printings(representative)
         cards = Card.objects.count()  # after Arena-only cards are dropped
         import_arena_rarities(paths["default_cards"], progress)
+        try:
+            import_sets(client, progress)
+        except Exception as exc:  # the set list is a nice-to-have; cards still sync without it
+            log.warning("Set list not updated: %s", exc)
         taggings = import_oracle_tags(paths["oracle_tags"], progress)
 
         sync_log.status = SyncLog.Status.SUCCESS

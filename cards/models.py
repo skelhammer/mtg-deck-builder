@@ -185,3 +185,22 @@ class SyncLog(models.Model):
 
     def __str__(self):
         return f"{self.source} {self.status} {self.started_at:%Y-%m-%d %H:%M}"
+
+
+class Set(models.Model):
+    """A Magic set, from Scryfall's set list."""
+
+    code = models.CharField(primary_key=True, max_length=10)
+    name = models.CharField(max_length=200)
+    set_type = models.CharField(max_length=40, blank=True)
+    released_at = models.DateField(null=True, blank=True)
+    card_count = models.PositiveIntegerField(default=0)
+    parent_code = models.CharField(max_length=10, blank=True)
+    icon_url = models.URLField(blank=True)
+    digital = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-released_at", "name"]
+
+    def __str__(self):
+        return self.name

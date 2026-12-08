@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}{{ set.name }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'cards:search' %}">Cards</a> › <a href="{% url 'cards:sets' %}">Sets</a> ›</nav>
+<div class="pagehead sethead">
+  <div class="row">{% if set.icon_url %}<img class="seticon big" src="{% url 'cards:set_icon' set.code %}" alt="" width="44" height="44">{% endif %}
+  <div><h1>{{ set.name }}</h1><p class="note">{{ set.code|upper }}{% if set.released_at %} · {{ set.released_at|date:"M j, Y" }}{% endif %} · <b>{{ have }}/{{ total }}</b> collected ({{ pct_label }}%) · yours worth {{ owned_value|usd }} · the rest about {{ missing_value|usd }}</p></div></div>
+  <div class="actions">
+    <form method="post" action="{% url 'cards:set_missing' set.code %}">{% csrf_token %}<input type="hidden" name="rarity" value="{{ rarity }}"><button class="btn" type="submit">Missing {% if rarity %}{{ rarity }}s {% endif %}to a wish list</button></form>
+  </div>
+</div>
+<span class="setbar wide"><i style="width:{{ pct }}%"></i></span>
+<div class="row setfilters">
+  <div class="seg" role="group" aria-label="Show">{% for k, label in show_options %}<a href="?show={{ k }}{% if rarity %}&rarity={{ rarity }}{% endif %}{% if anyver %}&any=1{% endif %}"{% if show == k %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
+  <div class="seg" role="group" aria-label="Rarity"><a href="?show={{ show }}{% if anyver %}&any=1{% endif %}"{% if not rarity %} aria-current="true"{% endif %}>Any rarity</a>{% for r in rarities %}<a href="?show={{ show }}&rarity={{ r }}{% if anyver %}&any=1{% endif %}"{% if rarity == r %} aria-current="true"{% endif %}><span class="rar {{ r }}"></span>{{ r|capfirst }}</a>{% endfor %}</div>
+  <a class="small" href="?show={{ show }}{% if rarity %}&rarity={{ rarity }}{% endif %}{% if not anyver %}&any=1{% endif %}">{% if anyver %}Count only this set's printings{% else %}Count any version as collected{% endif %}</a>
+</div>
+<ul class="cardgrid setcards">
+  {% for p in printings %}{% url 'cards:detail' p.card_id as u %}
+  <li class="{% if not p.have %}missing{% endif %}">
+    <a href="{{ u }}" title="{{ p.card.name }}" data-panel="{{ u }}panel/">{% card_img p "normal" as src %}{% if src %}<img src="{{ src }}" alt="{{ p.card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ p.card.name }}</span>{% endif %}</a>
+    {% if p.price_retail is not None %}<span class="pprice">{{ p.price_retail|usd }}</span>{% endif %}
+    {% if p.qty %}<b class="pown" title="You own {{ p.qty }}">{{ p.qty }}</b>{% endif %}
+    <span class="cap">#{{ p.collector_number }} {{ p.card.name }}</span>
+  </li>
+  {% empty %}<li class="muted">Nothing to show.</li>
+  {% endfor %}
+</ul>
+{% endblock %}
