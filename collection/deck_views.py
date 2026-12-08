@@ -362,6 +362,7 @@ def deck_view(request, pk):
             **checks,
             "mana": mana,
             "grade": deck_grade(deck, checks["check"], checks["jobs"], checks["answers"], mana),
+            "add_form": AddSlotForm(),
             "odds_roles": [("land", "Lands")] + [(k, BY_KEY[k].label) for k in SHOWN],
             "hand_cards": [
                 {"n": s.card.name, "q": s.quantity, "l": s.is_land,
@@ -450,6 +451,13 @@ def deck_edit(request, pk):
     )
 
 
+def _back(request, deck):
+    """After a change: back to the deck page if it was made there (unlocked), else to the editor."""
+    if request.POST.get("next") == "view":
+        return redirect("decks:view", pk=deck.pk)
+    return redirect("decks:edit", pk=deck.pk)
+
+
 @require_POST
 def slot_add(request, pk):
     deck = _get_deck(request, pk)
@@ -457,14 +465,14 @@ def slot_add(request, pk):
     form = AddSlotForm(request.POST)
     if not form.is_valid():
         messages.error(request, "Enter a card name and quantity.")
-        return redirect("decks:edit", pk=deck.pk)
+        return _back(request, deck)
     name = form.cleaned_data["name"].strip()
     lines = decklist.match_decklist([decklist.ParsedLine(0, name, form.cleaned_data["quantity"], name, form.cleaned_data["board"])])
     item = lines[0]
     if not item.card_id:
         hint = f" Did you mean {', '.join(item.suggestions)}?" if item.suggestions else ""
         messages.error(request, f"No card called “{name}”.{hint}")
-        return redirect("decks:edit", pk=deck.pk)
+        return _back(request, deck)
     slot, created = DeckSlot.objects.get_or_create(
         deck=deck, card_id=item.card_id, board=item.board, defaults={"quantity": item.quantity}
     )
@@ -476,7 +484,7 @@ def slot_add(request, pk):
         slot.preferred_printing_id = preferred
         slot.save(update_fields=["preferred_printing"])
     messages.success(request, f"Added {item.quantity}× {item.card_name}.")
-    return redirect("decks:edit", pk=deck.pk)
+    return _back(request, deck)
 
 
 @require_POST
@@ -495,7 +503,7 @@ def slot_step(request, pk, slot_pk):
     else:
         slot.quantity += delta
         slot.save(update_fields=["quantity"])
-    return redirect("decks:edit", pk=deck.pk)
+    return _back(request, deck)
 
 
 @require_POST
@@ -514,7 +522,7 @@ def slot_update(request, pk, slot_pk):
             form.save()
     else:
         messages.error(request, "Quantity must be at least 1.")
-    return redirect("decks:edit", pk=deck.pk)
+    return _back(request, deck)
 
 
 @require_POST
@@ -524,7 +532,7 @@ def slot_remove(request, pk, slot_pk):
     slot = get_object_or_404(DeckSlot.objects.select_related("card"), pk=slot_pk, deck=deck)
     slot.delete()
     messages.success(request, f"Removed {slot.card.name}.")
-    return redirect("decks:edit", pk=deck.pk)
+    return _back(request, deck)
 
 
 def deck_paste(request):

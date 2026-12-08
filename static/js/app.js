@@ -151,7 +151,9 @@
     $(".mbox", modal).focus?.();
     return true;
   }
-  function closeCard() { if (modal && !modal.hidden) { modal.hidden = true; document.body.style.overflow = ""; browse = null; } }
+  function closeCard() {
+    if (modal && !modal.hidden) { modal.hidden = true; document.body.style.overflow = ""; browse = null; $(".mdeck", modal).hidden = true; }
+  }
   /* Flip through a deck's cards in the pop-up: arrows, arrow keys or a swipe. */
   let browse = null;
   function browseTo(i) {
@@ -162,7 +164,44 @@
     $("[data-modal-pos]", nav).textContent = `${i + 1} / ${browse.list.length}`;
     $('[data-modal-step="-1"]', nav).disabled = i === 0;
     $('[data-modal-step="1"]', nav).disabled = i === browse.list.length - 1;
+    browse.slot = slotOf(browse.list[i]);
+    fillDeckBar(browse.list[i]);
     openCard(browse.list[i].dataset.panel);
+  }
+  const slotOf = card => { const w = card.closest(".dcw"); return w ? w.dataset.slot : null; };
+  /* In the pop-up, a deck card gets its count and a remove button (when the deck is unlocked). */
+  function fillDeckBar(card) {
+    const bar = modal && $(".mdeck", modal);
+    if (!bar) return;
+    const w = card && card.closest(".dcw"), deckEl = card && card.closest("#deckView");
+    bar.hidden = !w;
+    if (!w) return;
+    const label = document.createElement("span");
+    label.textContent = "In this deck";
+    bar.replaceChildren(label);
+    if (deckEl.classList.contains("editing")) {
+      $$(".dc-edit form", w).forEach(f => bar.append(f.cloneNode(true)));
+    } else {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn sm"; b.textContent = "Unlock to change";
+      b.addEventListener("click", () => { const lock = $("[data-lock]", deckEl); if (lock) lock.click(); setTimeout(() => fillDeckBar(card), 150); });
+      const n = document.createElement("b");
+      n.textContent = "×" + (card.dataset.q || 1);
+      bar.append(n, b);
+    }
+  }
+  /* After an edit swaps the page in, keep the pop-up on the same card (or the next one if it left the deck). */
+  function refreshBrowse() {
+    if (!browse || !modal || modal.hidden) return;
+    const pane = $('#deckView [data-pane="cards"]');
+    const list = pane ? $$("[data-card]", pane).filter(c => c.offsetParent !== null) : [];
+    if (!list.length) { closeCard(); return; }
+    const i = list.findIndex(c => slotOf(c) === browse.slot);
+    browse.list = list;
+    if (i < 0) { browseTo(Math.min(browse.i, list.length - 1)); return; }
+    browse.i = i;
+    $("[data-modal-pos]", modal).textContent = `${i + 1} / ${list.length}`;
+    fillDeckBar(list[i]);
   }
   function browseFrom(el) {
     const root = el.closest("[data-pane]");
@@ -202,7 +241,7 @@
         e.preventDefault(); hidePeek(true);
         if (!(el.matches(".dc") && browseFrom(el))) {
           browse = null;
-          if (modal) $(".mnav", modal).hidden = true;
+          if (modal) { $(".mnav", modal).hidden = true; fillDeckBar(null); }
           openCard(el.dataset.panel);
         }
       });
@@ -254,6 +293,7 @@
       if (r.url !== location.href) history.pushState(null, "", r.url);
       scrollTo(0, samePage ? y : 0);
       wire(next);
+      refreshBrowse();
       if (refocus) {
         const again = [...$$("form", next)].find(f => f.getAttribute("action") === action);
         const field = again && again.querySelector(`[name="${refocus}"]`);
@@ -352,11 +392,39 @@
   function wire(root) {
     bindCards(root);
     countPicked();
+    initDeck();
   }
 
-  /* ---- deck view: tabs (Cards, Stats, Test, Info), card display modes, highlights ---- */
+  /* ---- deck view: tabs (Cards, Stats, Test, Info), card display modes, highlights, editing ---- */
+  let deckListeners = null;  // page-wide listeners of the current deck page, dropped when an edit swaps it out
+  initDeck();
+  function initDeck() {
   const deck = $("#deckView");
-  if (deck) {
+  if (deck && !deck.dataset.ready) {
+    deck.dataset.ready = "1";
+    if (deckListeners) deckListeners.abort();
+    deckListeners = new AbortController();
+    const off = { signal: deckListeners.signal };
+
+    /* The lock: unlocked, the deck can be edited right here (add cards, change counts, remove). */
+    const lockKey = "deckEdit:" + deck.dataset.deck;
+    const setLock = open => {
+      deck.classList.toggle("editing", open);
+      $$("[data-lock]", deck).forEach(b => {
+        b.setAttribute("aria-pressed", String(open));
+        b.title = open ? "Lock the deck (done editing)" : "Unlock to edit the deck here";
+        b.setAttribute("aria-label", b.title);
+      });
+      store.set(lockKey, open ? "1" : "");
+    };
+    setLock(store.get(lockKey, "") === "1");
+    $$("[data-lock]", deck).forEach(b => b.addEventListener("click", () => {
+      const open = !deck.classList.contains("editing");
+      smoothly(() => setLock(open));
+      if (open) { setView("cards", true); const add = $(".dadd input[data-suggest]", deck); if (add && matchMedia("(hover: hover)").matches) add.focus({ preventScroll: true }); }
+      toast(open ? "Unlocked: change the deck right here" : "Locked");
+    }));
+
     const MODES = ["list", "grid", "compact", "stack"];
     const setMode = mode => {
       MODES.forEach(m => deck.classList.remove("deck-mode-" + m));
@@ -527,7 +595,7 @@
       el.addEventListener("click", e => { if (e.target.closest(".jfind")) return; e.preventDefault(); toggle(el.dataset.hl, el); });
       el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(el.dataset.hl, el); } });
     });
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && pinned && (!modal || modal.hidden)) { pinned = null; show(null); } });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && pinned && (!modal || modal.hidden)) { pinned = null; show(null); } }, off);
     const pie = $(".pie[data-arcs]", deck);
     if (pie && pie.dataset.arcs) {
       const arcs = pie.dataset.arcs.split(",").map(x => { const [k, a, b] = x.split(":"); return { k, a: +a, b: +b }; });
@@ -543,7 +611,8 @@
     }
 
     setView(location.hash.slice(1));
-    addEventListener("hashchange", () => setView(location.hash.slice(1)));
+    addEventListener("hashchange", () => setView(location.hash.slice(1)), off);
+  }
   }
 })();
 

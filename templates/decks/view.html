@@ -19,7 +19,11 @@
     </div>
   </aside>
 
-  <section id="deckView" class="panel deckmain deck-mode-list">
+  <section id="deckView" class="panel deckmain deck-mode-list" data-deck="{{ deck.pk }}">
+    <button class="lockfab" type="button" data-lock aria-pressed="false" title="Unlock to edit the deck here" aria-label="Unlock to edit the deck here">
+      <svg class="lk-shut" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <svg class="lk-open" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
+    </button>
     {% with groups.Commander|first as cmd %}{% if cmd and cmd.printing.images %}<div class="dhead-art" aria-hidden="true">{% card_img cmd.printing "art_crop" 0 as art %}<img src="{{ art }}" alt=""></div>{% endif %}{% endwith %}
     <div class="dhead">
       <div>
@@ -91,6 +95,14 @@
     {% else %}
 
     <div data-pane="cards">
+      <form method="post" action="{% url 'decks:slot_add' deck.pk %}" class="addcard dadd" data-live data-refocus="name">
+        {% csrf_token %}<input type="hidden" name="next" value="view">
+        <label class="grow">Add a card{% include "partials/_suggest.html" %}</label>
+        <label>Qty<input type="number" name="quantity" value="1" min="1" class="qty"></label>
+        <label>Board{{ add_form.board }}</label>
+        <button class="btn primary" type="submit">Add</button>
+        <a class="linkbtn" href="{% url 'decks:edit' deck.pk %}" title="Boards, proxies and house rules">Full editor</a>
+      </form>
       <div class="dvbar">
         <input id="deckFind" type="search" placeholder="Find a card in this deck" aria-label="Find a card in this deck">
         <div class="seg" role="group" aria-label="How to show the cards">

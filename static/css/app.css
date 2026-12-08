@@ -1081,7 +1081,8 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .dgroup h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 8px; padding: 0 2px 6px; border-bottom: 1px solid var(--line); font: 650 12px var(--sans); text-transform: uppercase; letter-spacing: .7px; color: var(--muted); }
 .dgroup .gmeta { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dgroup .gmeta b { color: var(--muted); font-weight: 650; }
-.hlpinned .dgroup.hlnone, .hlpinned [data-card]:not(.hl) { display: none; }
+.hlpinned .dgroup.hlnone, .hlpinned .dcw:has(> [data-card]:not(.hl)) { display: none; }
+.dcw:has(> .findoff) { display: none; }
 
 /* one card: every mode shows a different part of the same markup */
 .dc { position: relative; display: block; color: var(--text); }
@@ -1126,7 +1127,7 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 
 /* Grid: pictures, with count and price on the card and set and number under it */
 .deck-mode-grid .dcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 12px; }
-.deck-mode-grid .dc, .deck-mode-stack .dc { container-type: inline-size; }
+.deck-mode-grid .dcw, .deck-mode-stack .dcw { container-type: inline-size; }
 .deck-mode-grid .dc-pic, .deck-mode-stack .dc-pic { display: grid; place-items: center; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.5%; overflow: hidden; background: var(--bg2); text-align: center; font-size: 12px; color: var(--muted); }
 .deck-mode-grid .dc-pic .noimg { padding: 8px; }
 .deck-mode-grid .dc-name, .deck-mode-grid .dc-cost, .deck-mode-grid .dc-type { display: none; }
@@ -1144,10 +1145,10 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .deck-mode-stack .dgroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px 14px; align-items: start; }
 .deck-mode-stack .dgroup { margin: 0; }
 .deck-mode-stack .dcards { padding-bottom: 4px; }
-.deck-mode-stack .dc { margin-top: -122%; transition: margin-top .18s var(--ease); }
-.deck-mode-stack .dc:first-child { margin-top: 0; }
+.deck-mode-stack .dcw { position: relative; margin-top: -122%; transition: margin-top .18s var(--ease); }
+.deck-mode-stack .dcw:first-child { margin-top: 0; }
 .deck-mode-stack .dc-pic { box-shadow: 0 -2px 10px rgba(0, 0, 0, .45); }
-@media (hover: hover) { .deck-mode-stack .dc:hover + .dc { margin-top: 0; } }
+@media (hover: hover) { .deck-mode-stack .dcw:hover + .dcw { margin-top: 0; } }
 .deck-mode-stack .dc-main, .deck-mode-stack .dc-cost, .deck-mode-stack .dc-price, .deck-mode-stack .dc-badges { display: none; }
 .deck-mode-stack .dc-q { position: absolute; z-index: 2; top: 3.5cqw; right: 11cqw; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: rgba(0, 0, 0, .78); color: #fff; font-size: 12px; font-weight: 700; }
 .deck-mode-stack .dc[data-q="1"] .dc-q { display: none; }
@@ -1245,3 +1246,54 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .tokens small { display: block; color: var(--muted); font-size: 12px; }
 .tokens p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
 .tokens .tkby { color: var(--faint); }
+
+/* The lock: unlocked, the deck page edits in place */
+.deckmain > .lockfab { position: fixed; right: 24px; bottom: 24px; z-index: 40; display: grid; place-items: center; width: 56px; height: 56px; border: 0; border-radius: 18px; background: var(--raise); color: var(--text); box-shadow: var(--sh3), 0 0 0 1px var(--line); cursor: pointer; transition: background var(--t), transform .12s; }
+.lockfab:active { transform: scale(.92); }
+.lockfab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lockfab .lk-open, .editing .lockfab .lk-shut { display: none; }
+.editing .lockfab .lk-open { display: block; }
+.editing > .lockfab { background: linear-gradient(180deg, var(--gold), var(--gold2)); color: var(--on-gold); }
+.dadd { display: none; }
+.editing .dadd { display: flex; margin: 16px 0 0; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--gold) 8%, var(--bg2)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 35%, transparent); }
+.dadd .linkbtn { align-self: center; font-size: 13px; }
+.dcw { position: relative; min-width: 0; }
+.dc-edit { display: none; }
+.editing .dc-edit { display: flex; align-items: center; gap: 4px; }
+.dc-edit form { margin: 0; }
+.dc-rm { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.dc-rm:hover { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.dc-rm svg { width: 16px; height: 16px; }
+.dc-edit .stepper { background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+.editing.deck-mode-list .dc { padding-right: 150px; }
+.editing.deck-mode-list .dc-q, .editing.deck-mode-list .dc-price { display: none; }
+.editing.deck-mode-list .dc-edit { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+.editing.deck-mode-compact .dcw { display: flex; align-items: center; gap: 6px; }
+.editing.deck-mode-compact .dc { flex: 1; min-width: 0; }
+.editing.deck-mode-compact .dc-edit .stepper button, .editing.deck-mode-compact .dc-rm { width: 24px; height: 24px; }
+.editing.deck-mode-grid .dc-q { display: none; }
+.editing.deck-mode-grid .dc-edit { justify-content: center; margin-top: 4px; }
+.editing.deck-mode-stack .dc-q { display: none; }
+.editing.deck-mode-stack .dc-edit { position: absolute; z-index: 3; top: 1.5cqw; right: 2cqw; transform: scale(.82); transform-origin: top right; border-radius: 999px; background: var(--raise); box-shadow: var(--sh2); }
+@media (max-width: 720px) {
+  .deckmain > .lockfab { right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); width: 52px; height: 52px; }
+  .editing .dadd { flex-wrap: wrap; }
+  .editing.deck-mode-list .dc { padding-right: 132px; }
+}
+.mdeck { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; padding: 8px 10px 8px 14px; border-radius: 12px; background: var(--bg2); box-shadow: 0 0 0 1px var(--line); font-size: 13px; color: var(--muted); }
+.mdeck[hidden] { display: none; }
+.mdeck > span { margin-right: auto; }
+.mdeck form { margin: 0; }
+.mdeck b { color: var(--text); font-variant-numeric: tabular-nums; }
+.mdeck .stepper { background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+.dfind { margin: 0 0 6px; }
+.dlgroup:not(:has(li:not(.findoff))) { display: none; }
+.dnone { display: none; }
+main:has(.dlgroup):not(:has(.decklist > li:not(.findoff))) .dnone { display: block; }
+@media (max-width: 720px) {
+  .editing.deck-mode-list .dc { padding-right: 12px; padding-bottom: 42px; }
+  .editing.deck-mode-list .dc-edit { top: auto; bottom: 6px; right: 8px; transform: none; }
+  .editing.deck-mode-grid .dc-edit { gap: 0; }
+  .editing.deck-mode-grid .dc-edit .stepper button, .editing.deck-mode-grid .dc-rm { width: 24px; height: 24px; }
+  .editing.deck-mode-grid .dc-edit .stepper b { min-width: 18px; }
+}

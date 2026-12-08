@@ -523,3 +523,33 @@ class DeckTokenTests(DeckTestBase):
         tokens = page.context["stats"]["tokens"]
         self.assertEqual([(t["token"].label, [c.name for c in t["makers"]]) for t in tokens], [("1/1 Testling", ["Test Bolt"])])
         self.assertContains(page, "1/1 Testling")
+
+
+class DeckEditInPlaceTests(DeckTestBase):
+    def test_changes_from_the_deck_page_return_to_it(self):
+        deck = self.deck("Inline", self.bolt)
+        slot = deck.slots.get()
+        view = reverse("decks:view", args=[deck.pk])
+        page = self.client.get(view)
+        self.assertContains(page, "data-lock")
+        self.assertContains(page, f'data-slot="{slot.pk}"')
+        r = self.client.post(reverse("decks:slot_step", args=[deck.pk, slot.pk]), {"delta": "1", "next": "view"})
+        self.assertRedirects(r, view, fetch_redirect_response=False)
+        slot.refresh_from_db()
+        self.assertEqual(slot.quantity, 2)
+        r = self.client.post(reverse("decks:slot_add", args=[deck.pk]), {"name": self.rock.name, "quantity": "1", "board": "main", "next": "view"})
+        self.assertRedirects(r, view, fetch_redirect_response=False)
+        self.assertTrue(deck.slots.filter(card=self.rock).exists())
+        r = self.client.post(reverse("decks:slot_remove", args=[deck.pk, slot.pk]), {"next": "view"})
+        self.assertRedirects(r, view, fetch_redirect_response=False)
+        # Without "next" the editor is still where changes land.
+        other = deck.slots.get(card=self.rock)
+        r = self.client.post(reverse("decks:slot_step", args=[deck.pk, other.pk]), {"delta": "1"})
+        self.assertRedirects(r, reverse("decks:edit", args=[deck.pk]), fetch_redirect_response=False)
+
+    def test_deck_list_has_a_search_box(self):
+        self.deck("Alpha", self.bolt)
+        self.deck("Beta", self.rock)
+        page = self.client.get(reverse("decks:list"))
+        self.assertContains(page, "Search decks")
+        self.assertContains(page, 'data-find="alpha ')
