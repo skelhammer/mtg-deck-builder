@@ -836,3 +836,6 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .ob i { display: block; width: 100%; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, var(--gold), var(--gold2)); transition: height .4s var(--ease); }
 .ob em { font-style: normal; color: var(--text); font-weight: 600; }
 .oddsturns.hand .ob i { background: linear-gradient(180deg, var(--G), color-mix(in srgb, var(--G) 60%, #000)); }
+.jfind { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 4px; opacity: 0; transition: opacity var(--t); }
+.job:hover .jfind, .job:focus-within .jfind, .job.hlpin .jfind { opacity: 1; }
+@media (hover: none) { .jfind { opacity: 1; } }

@@ -5,7 +5,7 @@ import re
 from django import forms
 from django.contrib.postgres.search import TrigramSimilarity
 from django.core.cache import cache
-from django.db.models import Case, Count, F, OuterRef, Q, Subquery, Value, When
+from django.db.models import Case, Count, Exists, F, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Least
 
 from .models import Card, CardTag, OracleTag, Printing, SyncLog
@@ -36,7 +36,25 @@ class CardSearchForm(forms.Form):
     max_price = forms.DecimalField(label="Max price ($)", required=False, min_value=0, max_digits=8, decimal_places=2)
     commander = forms.BooleanField(label="Can be a commander", required=False)
     game_changer = forms.BooleanField(label="Game Changers only", required=False)
+    role = forms.ChoiceField(label="Job", required=False)
+    rarity = forms.ChoiceField(
+        label="Rarity",
+        required=False,
+        choices=[("", "Any rarity"), ("common", "Common"), ("uncommon", "Uncommon"), ("rare", "Rare"), ("mythic", "Mythic")],
+    )
+    since = forms.DateField(label="Printed since", required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    owned = forms.BooleanField(label="Only cards I own", required=False)
+    not_in = forms.TypedChoiceField(label="Not in deck", required=False, coerce=int, empty_value=None)
     sort = forms.ChoiceField(choices=SORT_CHOICES, required=False)
+
+    def __init__(self, *args, owner=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from collection.models import Deck
+        from collection.roles import ANSWERS, BY_KEY, SHOWN
+
+        self.fields["role"].choices = [("", "Any job")] + [(k, BY_KEY[k].label) for k in SHOWN + ANSWERS]
+        decks = Deck.objects.filter(owner=owner).values_list("pk", "name") if owner else []
+        self.fields["not_in"].choices = [("", "Any")] + list(decks)
 
     def clean_tag(self):
         value = self.cleaned_data["tag"].strip().lower().replace(" ", "-")
@@ -167,7 +185,25 @@ def rank_by_name(qs, name):
     )
 
 
-def search_cards(data):
+def with_role(qs, key):
+    """Cards doing a job (ramp, draw...), by the same oracle tags the deck page counts with."""
+    from collection.roles import BY_KEY, role_tags
+
+    role = BY_KEY[key]
+    wanted, never = role_tags()[key]
+    qs = qs.filter(Exists(CardTag.objects.filter(card=OuterRef("pk"), tag_id__in=wanted)))
+    if never:
+        qs = qs.exclude(Exists(CardTag.objects.filter(card=OuterRef("pk"), tag_id__in=never)))
+    if role.spells_only:
+        qs = qs.exclude(Q(type_line__contains="Land") & ~Q(type_line__contains="Creature") & ~Q(type_line__contains="//"))
+    for kind in role.skip_types:
+        qs = qs.exclude(type_line__contains=kind)
+    return qs
+
+
+def search_cards(data, owner=None):
+    from collection.models import DeckSlot, OwnedCopy
+
     qs = Card.objects.select_related("default_printing")
     name = (data.get("q") or "").strip()
     if name:
@@ -202,6 +238,16 @@ def search_cards(data):
         )
     if data.get("game_changer"):
         qs = qs.filter(is_game_changer=True)
+    if data.get("role"):
+        qs = with_role(qs, data["role"])
+    if data.get("rarity"):
+        qs = qs.filter(Exists(Printing.objects.filter(card=OuterRef("pk"), rarity=data["rarity"])))
+    if data.get("since"):
+        qs = qs.filter(first_released_at__gte=data["since"])
+    if data.get("owned") and owner is not None:
+        qs = qs.filter(Exists(OwnedCopy.objects.filter(owner=owner, printing__card=OuterRef("pk"))))
+    if data.get("not_in") and owner is not None:
+        qs = qs.exclude(Exists(DeckSlot.objects.filter(deck_id=data["not_in"], deck__owner=owner, card=OuterRef("pk"))))
 
     qs = qs.annotate(cheapest=cheapest_price_expr())
     if data.get("max_price") is not None:

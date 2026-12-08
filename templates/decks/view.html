@@ -101,7 +101,7 @@
               </div>
             </div>
             <div class="jobs"><span class="lbl">What the cards do{% if targets %} <small>· usual range</small>{% endif %}</span>
-              {% for j in jobs %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" tabindex="0" title="{{ j.count }} {{ j.label|lower }}{% if j.low is not None %}; most decks run {{ j.low }}–{{ j.high }}{% endif %}"><span>{{ j.label }}</span><b>{{ j.count }}</b>{% if j.low is not None %}<small>{{ j.low }}–{{ j.high }}</small>{% endif %}<i style="--w:{{ j.width }}%"></i></div>{% endfor %}
+              {% for j in jobs %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" tabindex="0" title="{{ j.count }} {{ j.label|lower }}{% if j.low is not None %}; most decks run {{ j.low }}–{{ j.high }}{% endif %}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" title="Find {{ j.label|lower }} for this deck, yours first" aria-label="Find {{ j.label|lower }} for this deck">find</a>{% endif %}</span><b>{{ j.count }}</b>{% if j.low is not None %}<small>{{ j.low }}–{{ j.high }}</small>{% endif %}<i style="--w:{{ j.width }}%"></i></div>{% endfor %}
             </div>
             {% if targets %}<div class="jobs"><span class="lbl">Answers on the battlefield <small>· 3+ each</small></span>
               {% for j in answers %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" tabindex="0" title="{{ j.count }} card{{ j.count|pluralize }} that remove {{ j.label|lower }}s already in play (counters and bounce don't count)"><span>{{ j.label }}s</span><b>{{ j.count }}</b><small>{{ j.low }}+</small><i style="--w:{{ j.width }}%"></i></div>{% endfor %}

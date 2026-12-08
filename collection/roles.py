@@ -23,7 +23,8 @@ class Role:
 
 
 ROLES = [
-    Role("ramp", "Ramp", ("ramp", "mana-rock", "mana-dork", "land-ramp"), skip_tags=("ritual", "combat-ramp")),
+    # Path to Exile gives the opponent the land: removal, not ramp.
+    Role("ramp", "Ramp", ("ramp", "mana-rock", "mana-dork", "land-ramp"), skip_tags=("ritual", "combat-ramp"), skip_cards=("donate-rampant-growth",)),
     Role("draw", "Card draw", ("card-advantage",), skip_tags=("cantrip", "delayed-cantrip")),
     Role("removal", "Removal", ("spot-removal", "counterspell")),
     Role("wipes", "Board wipes", ("sweeper",)),

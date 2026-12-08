@@ -137,3 +137,25 @@ class RuleScreenTests(DeckTestBase):
         other_deck = self.deck("Theirs", user=self.other)
         DeckSlot.objects.create(deck=other_deck, card=self.legend, board=DeckSlot.Board.COMMANDER)
         self.assertNotContains(self.client.get(reverse("cards:banned")), "Theirs")
+
+
+class FindByJobTests(DeckTestBase):
+    def names(self, **data):
+        from cards.search import search_cards
+
+        return sorted(c.name for c in search_cards(data, owner=self.user))
+
+    def test_job_owned_not_in_and_since(self):
+        self.assertEqual(self.names(role="ramp"), ["Day Side // Night Side", "Test Rock"])
+        self.assertEqual(self.names(role="wipes"), ["Test Bolt"])
+        self.own(self.rock)
+        self.assertEqual(self.names(role="ramp", owned=True), ["Test Rock"])
+        deck = self.deck("Has rock", self.rock)
+        self.assertEqual(self.names(role="ramp", not_in=deck.pk), ["Day Side // Night Side"])
+        self.assertEqual(self.names(role="ramp", not_in=self.deck("Theirs", self.rock, user=self.other).pk), ["Day Side // Night Side", "Test Rock"])
+
+    def test_search_page_has_job_filter_and_deck_links(self):
+        response = self.client.get(reverse("cards:search"), {"role": "ramp"})
+        self.assertEqual(sorted(c.name for c in response.context["page"]), ["Day Side // Night Side", "Test Rock"])
+        deck = self.deck("Links", self.bolt)
+        self.assertContains(self.client.get(reverse("decks:view", args=[deck.pk])), "?role=ramp&format=commander&amp;not_in=")

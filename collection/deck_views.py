@@ -230,6 +230,16 @@ def commander_choices(deck, groups):
     return [s for slots in groups.values() for s in slots if s.board == DeckSlot.Board.MAIN and s.card.can_be_commander]
 
 
+def find_query(deck):
+    """Search filters for cards this deck could play: its colors and format, not already in it."""
+    from urllib.parse import urlencode
+
+    params = [("format", deck.format.legality_key if deck.format.legality_key in ("commander", "standard") else ""),
+              ("not_in", deck.pk), ("sort", "popular")]
+    params += [("colors", c) for c in deck_identity(deck)]
+    return urlencode([(k, v) for k, v in params if v != ""])
+
+
 def deck_check(deck, groups):
     """Rule problems, the bracket, and the deck's jobs (ramp, draw...) and types, tagging each slot for highlighting."""
     slots = [s for group in groups.values() for s in group]
@@ -270,6 +280,7 @@ def deck_check(deck, groups):
         "check": check,
         "jobs": jobs,
         "answers": answers,
+        "find_query": find_query(deck),
         "odds_cards": [
             {"n": s.card.name, "q": s.quantity, "r": sorted(roles.get(s.card_id, ())), "l": s.is_land}
             for s in slots if s.board == DeckSlot.Board.MAIN

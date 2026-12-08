@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Case, F, Q, Sum, Value, When
+from django.db.models import Case, F, Max, Q, Sum, Value, When
 from django.db.models.functions import Least
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -33,11 +33,16 @@ def home(request):
     )
 
 
+def newest_owned(owner):
+    """The release date of the newest printing in the collection: "new cards" are the ones after it."""
+    return OwnedCopy.objects.filter(owner=owner).aggregate(d=Max("printing__released_at"))["d"]
+
+
 def search(request):
-    form = CardSearchForm(request.GET or None)
+    form = CardSearchForm(request.GET or None, owner=request.user)
     page, owned = None, {}
     if form.is_bound and form.is_valid() and form.has_criteria():
-        paginator = Paginator(search_cards(form.cleaned_data), PAGE_SIZE)
+        paginator = Paginator(search_cards(form.cleaned_data, owner=request.user), PAGE_SIZE)
         page = paginator.get_page(request.GET.get("page"))
         owned = dict(
             OwnedCopy.objects.filter(owner=request.user, printing__card__in=[c.pk for c in page])
@@ -56,6 +61,7 @@ def search(request):
             "query": query.urlencode(),
             "view": "list" if request.GET.get("view") == "list" else "grid",
             "tag_options": popular_tags(),
+            "newest_owned": newest_owned(request.user),
         },
     )
 
