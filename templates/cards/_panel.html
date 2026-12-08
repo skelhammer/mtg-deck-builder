@@ -2,7 +2,7 @@
 <article class="mcard t-{{ tint }}">
   <div class="mimg">
     {% if printing and image_count %}
-      {% for face in faces %}{% if face.image is not None %}{% card_img printing "normal" face.image as src %}<img src="{{ src }}" alt="{{ face.name }}" width="488" height="680"{% if not forloop.first %} loading="lazy"{% endif %}>{% endif %}{% endfor %}
+      {% for face in faces %}{% if face.image is not None %}{% card_img printing "normal" face.image as src %}<span class="tilt"><img src="{{ src }}" alt="{{ face.name }}" width="488" height="680"{% if not forloop.first %} loading="lazy"{% endif %}></span>{% endif %}{% endfor %}
     {% else %}<div class="noimg">{{ card.name }}</div>{% endif %}
   </div>
   <div class="mbody">

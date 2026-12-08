@@ -15,6 +15,67 @@
     setTimeout(() => t.remove(), 2200);
   }
 
+  /* ---- motion: pictures fade in once loaded, lists rise in order, cards tilt toward the pointer ---- */
+  const FADE = ".pimg img, .cardgrid li > a img, .mimg img, .vthumb img, .binder img, .deckcard img, .arthero img, .cmdopt img, .cardpeek img, .dhead-art img";
+  const RISE = [".pgroups", ".cardgrid", ".decklist", ".binders", ".tiles", ".versions", ".cmdpick", ".stats"];
+  function reveal(img) {
+    if (img.classList.contains("in")) return;
+    const done = () => img.classList.add("in");
+    if (img.complete && img.naturalWidth) done();
+    else { img.addEventListener("load", done, { once: true }); img.addEventListener("error", done, { once: true }); }
+  }
+  function settle(root) {
+    if (root.matches && root.matches(FADE)) reveal(root);
+    $$(FADE, root).forEach(reveal);
+    RISE.forEach(sel => $$(sel, root).forEach(list => {
+      let i = 0;
+      [...list.children].forEach(el => {
+        if (el.matches(".pgroup")) $$(".pcard", el).forEach(c => c.style.setProperty("--i", i++));
+        else el.style.setProperty("--i", i++);
+      });
+    }));
+  }
+  settle(document);
+  new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) settle(n); })))
+    .observe(document.body, { childList: true, subtree: true });
+
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
+  const TILT = ".pimg, .cardgrid li > a, .mimg .tilt, .deckcard, .binder, .cmdopt";
+  let tiltEl = null, tiltEvent = null, tiltFrame = 0;
+  function untilt(el) {
+    el.classList.remove("tilting");
+    ["--rx", "--ry", "--mx", "--my"].forEach(p => el.style.removeProperty(p));
+  }
+  function tiltNow() {
+    tiltFrame = 0;
+    if (!tiltEl || !tiltEvent) return;
+    const b = tiltEl.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    const x = Math.min(1, Math.max(0, (tiltEvent.clientX - b.left) / b.width));
+    const y = Math.min(1, Math.max(0, (tiltEvent.clientY - b.top) / b.height));
+    const max = tiltEl.matches(".deckcard, .binder, .cmdopt") ? 4 : tiltEl.matches(".pimg") ? 9 : 13;
+    tiltEl.style.setProperty("--rx", ((0.5 - y) * max * 2).toFixed(2) + "deg");
+    tiltEl.style.setProperty("--ry", ((x - 0.5) * max * 2).toFixed(2) + "deg");
+    tiltEl.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+    tiltEl.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+  }
+  document.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse" || calm.matches || !finePointer.matches) return;
+    const el = e.target.closest ? e.target.closest(TILT) : null;
+    if (el !== tiltEl) {
+      if (tiltEl) untilt(tiltEl);
+      tiltEl = el;
+      if (el) el.classList.add("tilting");
+    }
+    tiltEvent = e;
+    if (tiltEl && !tiltFrame) tiltFrame = requestAnimationFrame(tiltNow);
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => { if (tiltEl) untilt(tiltEl); tiltEl = null; });
+
+  /* Animate a change to the page where the browser can (switching deck views and modes). */
+  const smoothly = change => (document.startViewTransition && !calm.matches ? document.startViewTransition(change) : change());
+
   /* ---- light / dark ---- */
   $$("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
@@ -52,8 +113,29 @@
     hideTimer = setTimeout(() => { peek.hidden = true; }, 140);
   }
 
-  /* ---- card details pop-up ---- */
+  /* ---- card details pop-up (fetched ahead of time while the pointer rests on a card) ---- */
   const modal = $("#cardModal");
+  const panels = new Map();
+  function getPanel(url) {
+    if (!panels.has(url)) {
+      const p = fetch(url, { headers: { "X-Requested-With": "fetch" } })
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(html => {
+          const m = html.match(/<img[^>]+src="([^"]+)"/);
+          if (m) new Image().src = m[1].replace(/&amp;/g, "&");  // warm the big picture too
+          return html;
+        });
+      p.catch(() => panels.delete(url));
+      panels.set(url, p);
+    }
+    return panels.get(url);
+  }
+  let prefetchTimer = null;
+  document.addEventListener("pointerover", e => {
+    const el = e.target.closest ? e.target.closest("[data-panel]") : null;
+    clearTimeout(prefetchTimer);
+    if (el) prefetchTimer = setTimeout(() => getPanel(el.dataset.panel).catch(() => {}), 110);
+  });
   async function openCard(url) {
     if (!modal) return false;
     const slot = $(".mslot", modal);
@@ -61,9 +143,7 @@
     modal.hidden = false;
     document.body.style.overflow = "hidden";
     try {
-      const r = await fetch(url, { headers: { "X-Requested-With": "fetch" } });
-      if (!r.ok) throw new Error(r.status);
-      slot.innerHTML = await r.text();
+      slot.innerHTML = await getPanel(url);
     } catch (e) {
       slot.innerHTML = '<p class="errbox">Could not load this card. <a href="' + url.replace(/panel\/$/, "") + '">Open its page</a>.</p>';
     }
@@ -108,14 +188,14 @@
       store.set("cardMode", mode);
     };
     setMode(["list", "each", "stack"].includes(store.get("cardMode", "list")) ? store.get("cardMode", "list") : "list");
-    $$("[data-mode]", deck).forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+    $$("[data-mode]", deck).forEach(b => b.addEventListener("click", () => smoothly(() => setMode(b.dataset.mode))));
 
     const setView = view => {
       $$("[data-pane]", deck).forEach(p => { p.hidden = p.dataset.pane !== view; });
       $$("[data-view]", deck).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
       $$("[data-cards-only]", deck).forEach(el => { el.hidden = view !== "cards"; });
     };
-    $$("[data-view]", deck).forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+    $$("[data-view]", deck).forEach(b => b.addEventListener("click", () => smoothly(() => setView(b.dataset.view))));
     setView("cards");
 
     const find = $("#deckFind");

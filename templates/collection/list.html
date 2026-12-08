@@ -89,7 +89,7 @@
 {% if view == "grid" %}
 <ul class="cardgrid">
   {% for c in page %}{% url 'cards:detail' c.printing.card_id as detail_url %}
-  <li>
+  <li{% if c.finish != "nonfoil" %} class="foil"{% endif %}>
     <a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" title="{{ c.printing.card.name }}">
       {% if c.printing.images %}{% card_img c.printing "normal" 0 as src %}<img src="{{ src }}" alt="{{ c.printing.card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ c.printing.card.name }}</span>{% endif %}
     </a>

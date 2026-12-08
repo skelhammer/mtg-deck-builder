@@ -4,7 +4,7 @@
 {% block content %}
 <p class="crumbs"><a href="{% url 'cards:search' %}">‹ Cards</a></p>
 <header class="arthero t-{{ tint }}">
-  {% if printing.images %}{% card_img printing "art_crop" 0 as art %}<img src="{{ art }}" alt="" class="arthero-img">{% endif %}
+  {% if printing.images %}{% card_img printing "art_crop" 0 as art %}<img src="{{ art }}" alt="" class="arthero-bg"><img src="{{ art }}" alt="" class="arthero-img">{% endif %}
   <div class="arthero-text">
     <div><h1>{{ card.name }}</h1><p>{{ card.type_line }}</p></div>
     <div class="arthero-side"><span class="cost">{{ card.mana_cost|mana }}</span>{% if card.power or card.toughness %}<b>{{ card.power }}/{{ card.toughness }}</b>{% elif card.loyalty %}<b>◈ {{ card.loyalty }}</b>{% endif %}</div>

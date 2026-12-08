@@ -20,6 +20,7 @@
   </aside>
 
   <section id="deckView" class="panel deckmain deck-mode-list">
+    {% with groups.Commander|first as cmd %}{% if cmd and cmd.printing.images %}<div class="dhead-art" aria-hidden="true">{% card_img cmd.printing "art_crop" 0 as art %}<img src="{{ art }}" alt=""></div>{% endif %}{% endwith %}
     <div class="dhead">
       <div>
         <h1>{{ deck.name }}</h1>
