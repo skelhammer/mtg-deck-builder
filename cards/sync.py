@@ -12,6 +12,8 @@ them is ever hard-coded.
 
 import logging
 import threading
+
+import httpx
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -133,6 +135,21 @@ def card_from_json(data):
     )
 
 
+STORES = ("tcgplayer", "cardmarket", "cardhoarder")
+STORE_HOSTS = ("tcgplayer.com", "cardmarket.com", "cardhoarder.com")
+
+
+def _buy_links(data):
+    """Store links Scryfall gives for a printing, https only and only to the stores we name."""
+    links = {}
+    for store in STORES:
+        url = (data.get("purchase_uris") or {}).get(store, "")
+        host = httpx.URL(url).host if url.startswith("https://") else ""
+        if host and any(host == h or host.endswith("." + h) for h in STORE_HOSTS):
+            links[store] = url
+    return links
+
+
 def printing_from_json(data, as_of):
     """Build an unsaved Printing from a Scryfall card object, or None to skip it."""
     if data.get("digital") or "paper" not in data.get("games", ["paper"]):
@@ -160,6 +177,10 @@ def printing_from_json(data, as_of):
         price_retail=_decimal(prices.get("usd")),
         price_retail_foil=_decimal(prices.get("usd_foil")),
         price_retail_etched=_decimal(prices.get("usd_etched")),
+        price_eur=_decimal(prices.get("eur")),
+        price_eur_foil=_decimal(prices.get("eur_foil")),
+        price_tix=_decimal(prices.get("tix")),
+        buy_links=_buy_links(data),
         prices_as_of=as_of,
     )
 

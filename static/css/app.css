@@ -1051,3 +1051,6 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .popform.inline summary { list-style: none; font-size: 13px; }
 .popform.inline summary::-webkit-details-marker { display: none; }
 .popform.inline .popbody { left: 0; right: auto; top: calc(100% + 6px); min-width: 260px; }
+.vset .stores { gap: 4px 12px; margin-top: 4px; }
+.vset .stores a { color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.vset .stores a:hover { color: var(--text); }

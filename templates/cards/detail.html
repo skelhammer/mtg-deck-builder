@@ -68,7 +68,12 @@
     {% for p in printings %}
     <li class="version" data-find="{{ p.set_name|lower }} {{ p.set_code }}">
       <a class="vthumb" href="{% card_img p 'large' 0 %}" target="_blank" rel="noopener" title="Open a large picture">{% if p.images %}<img src="{% card_img p 'small' 0 %}" alt="{{ p.set_name }}" loading="lazy" width="146" height="204">{% endif %}<span>#{{ p.collector_number }}</span></a>
-      <div class="vset"><b>{{ p.set_name }}</b> <span class="muted">{{ p.set_code|upper }}</span><small><span class="rar {{ p.rarity }}"></span>{{ p.get_rarity_display }}{% if p.released_at %} · {{ p.released_at|date:"Y" }}{% endif %}{% with n=owned_by_printing|get_item:p.pk %}{% if n %} · <span class="badge own">you own {{ n }}</span>{% endif %}{% endwith %}</small></div>
+      <div class="vset"><b>{{ p.set_name }}</b> <span class="muted">{{ p.set_code|upper }}</span><small><span class="rar {{ p.rarity }}"></span>{{ p.get_rarity_display }}{% if p.released_at %} · {{ p.released_at|date:"Y" }}{% endif %}{% with n=owned_by_printing|get_item:p.pk %}{% if n %} · <span class="badge own">you own {{ n }}</span>{% endif %}{% endwith %}</small>
+        {% if p.price_eur is not None or p.price_eur_foil is not None or p.price_tix is not None or p.buy_links %}<small class="stores">
+          {% if p.price_eur is not None or p.price_eur_foil is not None %}<span title="Cardmarket">Cardmarket {% if p.price_eur is not None %}€{{ p.price_eur }}{% endif %}{% if p.price_eur_foil is not None %}{% if p.price_eur is not None %} · {% endif %}foil €{{ p.price_eur_foil }}{% endif %}</span>{% endif %}
+          {% if p.price_tix is not None %}<span title="Magic Online, in event tickets">MTGO {{ p.price_tix }} tix</span>{% endif %}
+          {% for store, url in p.buy_links.items %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer nofollow">{% if store == "tcgplayer" %}TCGplayer{% elif store == "cardmarket" %}Cardmarket{% else %}Cardhoarder{% endif %} ↗</a>{% endfor %}
+        </small>{% endif %}</div>
       <div class="vprice"><span>Normal</span><b>{{ p.price_retail|usd }}</b></div>
       <div class="vprice foil"><span>{% if p.price_retail_foil is None and p.price_retail_etched is not None %}Etched{% else %}Foil{% endif %}</span><b>{% if p.price_retail_foil is not None %}{{ p.price_retail_foil|usd }}{% else %}{{ p.price_retail_etched|usd }}{% endif %}</b></div>
     </li>

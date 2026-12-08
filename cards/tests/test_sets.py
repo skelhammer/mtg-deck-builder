@@ -77,3 +77,25 @@ class SavedSearchTests(DeckTestBase):
         self.assertNotContains(self.client.get(reverse("cards:search")), "Theirs")
         self.client.post(reverse("cards:search_forget", args=[saved.pk]))
         self.assertFalse(SavedSearch.objects.filter(owner=self.user).exists())
+
+
+class StorePriceTests(DeckTestBase):
+    def test_store_links_only_to_known_stores_over_https(self):
+        from cards.sync import _buy_links
+
+        data = {"purchase_uris": {
+            "tcgplayer": "https://partner.tcgplayer.com/c/1?u=x",
+            "cardmarket": "http://www.cardmarket.com/x",
+            "cardhoarder": "https://evil.example/cardhoarder.com",
+            "other": "https://www.cardkingdom.com/x",
+        }}
+        self.assertEqual(_buy_links(data), {"tcgplayer": "https://partner.tcgplayer.com/c/1?u=x"})
+
+    def test_card_page_shows_other_stores(self):
+        p = self.bolt.default_printing
+        p.price_eur, p.price_tix, p.buy_links = 1.5, 0.03, {"cardmarket": "https://www.cardmarket.com/x"}
+        p.save()
+        page = self.client.get(reverse("cards:detail", args=[self.bolt.pk]))
+        self.assertContains(page, "Cardmarket €1.50")
+        self.assertContains(page, "MTGO 0.03 tix")
+        self.assertContains(page, 'href="https://www.cardmarket.com/x"')
