@@ -144,7 +144,7 @@ class DeckPageTests(DeckTestBase):
         self.assertContains(response, "Commander")
         self.assertContains(response, "Artifact")
         self.assertContains(response, "not owned")
-        self.assertContains(response, 'class="pcard st-missing')  # picture tiles, unowned ones marked
+        self.assertContains(response, " st-missing")  # unowned cards are marked
         self.assertContains(response, 'id="deckText">Commander\n1 Testa, the Unifier\n\nDeck\n1 Test Bolt')  # the copyable list
         self.assertContains(response, 'data-hl="mv:')  # the mana curve
         self.assertContains(self.client.get(reverse("decks:edit", args=[deck.pk])), "Add a card")
@@ -188,7 +188,7 @@ class BinderDeckTests(DeckTestBase):
         self.assertEqual(slots[self.rock.pk].quantity, 2)
         self.assertEqual(slots[self.rock.pk].preferred_printing, self.rock.default_printing)  # the scanned version
         view = self.client.get(reverse("decks:view", args=[deck.pk]))
-        self.assertContains(view, "pcard st-owned foil")
+        self.assertContains(view, "st-owned foil")
         self.assertContains(view, "Update from binder")
 
         self.own(self.bolt, location="Box")
@@ -477,3 +477,49 @@ class DeckFolderTests(DeckTestBase):
         self.assertEqual(groups, ["Casual", self.commander.name])
         sidebar = self.client.get(reverse("decks:view", args=[a.pk])).context["sidebar"]
         self.assertEqual(list(sidebar), ["Casual", self.commander.name])
+
+
+class DeckPageViewsTests(DeckTestBase):
+    def test_grouping_sticks_and_info_shows_value_and_buy_list(self):
+        deck = self.deck("Grouped", self.bolt, self.rock)
+        page = self.client.get(reverse("decks:view", args=[deck.pk]) + "?group=own&sort=price")
+        names = [g["name"] for g in page.context["shown"]]
+        self.assertIn("Not owned", names)
+        self.assertEqual(self.client.session["deck_group"], "own")
+        again = self.client.get(reverse("decks:view", args=[deck.pk]))
+        self.assertEqual(again.context["group_by"], "own")
+        self.assertContains(again, 'id="buyText"')
+        self.assertContains(again, "TCGplayer Mass Entry")
+        bad = self.client.get(reverse("decks:view", args=[deck.pk]) + "?group=nonsense")
+        self.assertEqual(bad.context["group_by"], "type")
+
+    def test_every_grouping_renders(self):
+        deck = self.deck("Grouped", self.bolt, self.rock)
+        for key in ("type", "mv", "color", "job", "own"):
+            page = self.client.get(reverse("decks:view", args=[deck.pk]) + f"?group={key}")
+            self.assertEqual(page.status_code, 200, key)
+            self.assertTrue(page.context["shown"], key)
+
+    def test_notes_link_cards_and_escape_html(self):
+        deck = self.deck("Noted", self.bolt)
+        deck.notes = "Plan: cast [[Test Bolt]] <script>x</script>"
+        deck.save()
+        page = self.client.get(reverse("decks:view", args=[deck.pk]))
+        self.assertContains(page, ">Test Bolt</a>")
+        self.assertNotContains(page, "<script>x</script>")
+
+
+class DeckTokenTests(DeckTestBase):
+    def test_stats_list_the_tokens_the_deck_makes(self):
+        import uuid
+
+        from cards.models import Token
+
+        token = Token.objects.create(scryfall_id=uuid.uuid4(), name="Testling", type_line="Token Creature — Testling", power="1", toughness="1")
+        self.bolt.tokens = [str(token.scryfall_id)]
+        self.bolt.save()
+        deck = self.deck("Makers", self.bolt, self.rock)
+        page = self.client.get(reverse("decks:view", args=[deck.pk]))
+        tokens = page.context["stats"]["tokens"]
+        self.assertEqual([(t["token"].label, [c.name for c in t["makers"]]) for t in tokens], [("1/1 Testling", ["Test Bolt"])])
+        self.assertContains(page, "1/1 Testling")

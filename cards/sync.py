@@ -21,7 +21,7 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
-from .models import Card, CardTag, OracleTag, Printing, Ruling, Set, SyncLog
+from .models import Card, CardTag, OracleTag, Printing, Ruling, Set, SyncLog, Token
 from .scryfall import ScryfallClient, iter_jsonl
 
 log = logging.getLogger(__name__)
@@ -190,7 +190,7 @@ def printing_from_json(data, as_of):
 CARD_FIELDS = [
     f.name
     for f in Card._meta.concrete_fields
-    if f.name not in ("oracle_id", "default_printing", "first_released_at", "updated_at", "arena_rarity")
+    if f.name not in ("oracle_id", "default_printing", "first_released_at", "updated_at", "arena_rarity", "tokens")
 ] + ["updated_at"]
 PRINTING_FIELDS = [
     f.name
@@ -273,6 +273,52 @@ def import_arena_rarities(path, progress=None):
     ]
     Card.objects.bulk_update(changed, ["arena_rarity"], batch_size=2000)
     return sum(1 for oid in current if oid in lowest)
+
+
+TOKEN_LAYOUTS = {"token", "double_faced_token", "emblem"}
+
+
+@transaction.atomic
+def import_tokens(path, progress=None):
+    """Store the tokens and emblems cards make, and which ones each card makes, from the printings file."""
+    if progress:
+        progress("Finding the tokens cards make")
+    tokens, makes = {}, {}
+    for data in iter_jsonl(path):
+        if data.get("layout") in TOKEN_LAYOUTS:
+            if data.get("lang", "en") == "en" and not data.get("digital"):
+                tokens[data["id"]] = data
+            continue
+        oracle_id = oracle_id_of(data)
+        if not oracle_id:
+            continue
+        for part in data.get("all_parts") or ():
+            if part.get("component") == "token" and part.get("id") != data["id"]:
+                # One token per name: different printings of a card point at different printings of its token.
+                makes.setdefault(oracle_id, {}).setdefault(part.get("name", ""), part["id"])
+    used = {tid for named in makes.values() for tid in named.values() if tid in tokens}
+    rows = []
+    for tid in used:
+        data = tokens[tid]
+        faces = _faces(data)
+        front = faces[0] if faces else data
+        image_sets = [data["image_uris"]] if data.get("image_uris") else [f["image_uris"] for f in faces if f.get("image_uris")]
+        rows.append(Token(
+            scryfall_id=tid, name=data.get("name", ""), type_line=data.get("type_line", ""),
+            power=str(data.get("power", front.get("power", "")) or ""), toughness=str(data.get("toughness", front.get("toughness", "")) or ""),
+            oracle_text=data.get("oracle_text", front.get("oracle_text", "")) or "",
+            images=[{s: img[s] for s in IMAGE_SIZES if img.get(s)} for img in image_sets],
+        ))
+    Token.objects.bulk_create(rows, batch_size=2000, update_conflicts=True, unique_fields=["scryfall_id"],
+                              update_fields=["name", "type_line", "power", "toughness", "oracle_text", "images"])
+    current = {str(oid): t for oid, t in Card.objects.values_list("oracle_id", "tokens")}
+    changed = []
+    for oid, old in current.items():
+        new = sorted(t for t in makes.get(oid, {}).values() if t in used)
+        if new != old:
+            changed.append(Card(oracle_id=oid, tokens=new))
+    Card.objects.bulk_update(changed, ["tokens"], batch_size=2000)
+    return len(used)
 
 
 @transaction.atomic
@@ -462,6 +508,7 @@ def run_sync(sync_log, client=None, force=False):
         link_cards_to_printings(representative)
         cards = Card.objects.count()  # after Arena-only cards are dropped
         import_arena_rarities(paths["default_cards"], progress)
+        import_tokens(paths["default_cards"], progress)
         try:
             import_sets(client, progress)
         except Exception as exc:  # the set list is a nice-to-have; cards still sync without it

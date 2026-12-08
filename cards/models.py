@@ -31,6 +31,8 @@ class Card(models.Model):
     edhrec_rank = models.PositiveIntegerField(null=True, blank=True)
     # The lowest rarity the card has on MTG Arena (what a wildcard costs), or "" if it isn't on Arena.
     arena_rarity = models.CharField(max_length=10, blank=True)
+    # Scryfall IDs of the tokens (and emblems) the card makes; see Token.
+    tokens = models.JSONField(default=list, blank=True)
     # Per-face text and costs for double-faced, split and adventure cards.
     card_faces = models.JSONField(default=list, blank=True)
     # Earliest paper printing; used for "new since I stopped" suggestions.
@@ -191,6 +193,30 @@ class SyncLog(models.Model):
 
     def __str__(self):
         return f"{self.source} {self.status} {self.started_at:%Y-%m-%d %H:%M}"
+
+
+class Token(models.Model):
+    """A token or emblem printing that some card makes (Scryfall lists them as the card's related parts)."""
+
+    scryfall_id = models.UUIDField(primary_key=True)
+    name = models.CharField(max_length=200)
+    type_line = models.CharField(max_length=300, blank=True)
+    power = models.CharField(max_length=10, blank=True)
+    toughness = models.CharField(max_length=10, blank=True)
+    oracle_text = models.TextField(blank=True)
+    images = models.JSONField(default=list, blank=True)
+
+    def __str__(self):
+        return self.name
+
+    image_url = Printing.image_url
+
+    @property
+    def label(self):
+        """How a deck list names it: "1/1 Hero", or the name alone for non-creatures."""
+        if self.power or self.toughness:
+            return f"{self.power}/{self.toughness} {self.name}"
+        return self.name
 
 
 class Set(models.Model):

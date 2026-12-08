@@ -157,8 +157,10 @@ All local and rule-based, from synced data; only Commander Spellbook needs the n
 
 **Deck tools (done):**
 
-- **Mana tab:** land count against Frank Karsten's Commander target (31.42 + 3.13 × average mana value − 0.28 × cheap draw and ramp), colored sources per color against Karsten's table for the deck's hardest card of that color, and lands that enter tapped or make none of the deck's colors (`collection/mana.py`).
-- **Odds tab:** the chance of seeing at least N lands, cards of a job, or one card by a turn, on the play or the draw, and the land count of the opening seven (hypergeometric, in the browser).
+- **Deck page tabs:** Cards, Stats, Test and Info (`templates/decks/view.html`). Grouping and sort (`collection/deck_page.py`) are server-side and remembered in the session; the four card views are one set of markup styled four ways. Stats and Info items filter the Cards tab to their cards.
+- **Tokens:** each sync stores the tokens and emblems cards make (Scryfall's related parts) as `Token` rows and `Card.tokens`; the Stats tab lists them with the cards that make them.
+- **Mana base (Stats tab):** land count against Frank Karsten's Commander target (31.42 + 3.13 × average mana value − 0.28 × cheap draw and ramp), colored sources per color against Karsten's table for the deck's hardest card of that color, and lands that enter tapped or make none of the deck's colors (`collection/mana.py`).
+- **Draw odds (Test tab):** the chance of seeing at least N lands, cards of a job, or one card by a turn, on the play or the draw, and the land count of the opening seven (hypergeometric, in the browser).
 - **Grade:** S to F out of 100 for the basics: lands, colors, jobs, answers to artifacts, enchantments and planeswalkers, curve, tapped lands and bracket fit. A deck that breaks the rules gets F (`collection/grade.py`).
 - **Find cards by job:** card search filters by job (the same tags), rarity, printed since, only owned, and not in a deck; each job on the deck page links to that search for the deck's colors. **New cards** shows cards printed since the collection's newest printing.
 - **Better options:** owned cards that do every job a deck card does, cost no more, are the same kind of card, and are played far more (EDHREC rank); spare copies first (`collection/upgrades.py`).
@@ -206,7 +208,7 @@ Other screens:
 - **Collection:** a ring shows the collection's value split by binder (the ManaBox location), with one tile per binder showing its most valuable card's art. It has a list view and a pictures view showing price and quantity.
 - **Card page:** an art banner, then one row per printing, each with its picture, its normal and foil price, and how many you own, with a filter by set.
 - **Search results:** each card shows its cheapest price and how many you own.
-- **Deck page:** a sample hand: draw 7, mulligan, or draw a card.
+- **Deck page:** a sample hand on the Test tab: draw 7, mulligan, or draw a card.
 - **Organizing:** this app is where the collection is organized; ManaBox is the scanner. Make, rename (renaming onto another binder merges them) and delete binders; tick cards and move them to another binder or remove them; change counts with +/−; change a copy's version, foil, condition, language or binder; add a card to a binder by name with picture suggestions. Edits apply in place without reloading the page. A binder that a deck was made from is that deck's box: cards added to it or moved in join the deck, cards moved out or removed leave it (collection/binders.py).
 - **Imports after the first:** ManaBox exports date every scan ("Added"). After an import, the next one defaults to *only cards scanned since*, which adds them (and adds new scans in a deck's binder to that deck) without moving, lowering or removing anything organized here. Treating the file as the whole collection is still a choice, with a warning.
 - **Deck editing:** phone-first rows with +/−, board, proxy and remove, plus the same add-a-card box.

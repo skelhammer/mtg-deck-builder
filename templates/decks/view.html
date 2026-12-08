@@ -25,17 +25,22 @@
       <div>
         <h1>{{ deck.name }}</h1>
         <div class="note">
-          {% if deck.on_arena %}<span class="badge arena">Arena</span> {% endif %}{{ deck.format.name }} · {{ total }}{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards
+          {% if deck.on_arena %}<span class="badge arena">Arena</span> {% endif %}{% if deck.folder %}{{ deck.folder }} · {% endif %}{{ deck.format.name }} · {{ total }}{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards
           {% if identity %}· <span class="pips">{% for c in identity %}{{ c|pip }}{% endfor %}</span>{% endif %}
-          · {% if check.legal %}<span class="ok">legal</span>{% else %}<a class="bad" href="#rules">not legal yet</a>{% endif %}
-          {% if check.bracket %}· {% if deck.target_bracket %}Bracket {{ deck.target_bracket }}{% if check.bracket.label != deck.target_bracket|stringformat:"d" %} <span class="muted">(cards look like {{ check.bracket.label }})</span>{% endif %}{% else %}<span title="{{ check.bracket.reasons|join:', '|default:'No Game Changers or mass land denial' }}">looks like bracket {{ check.bracket.label }}</span>{% endif %}{% endif %}
-          ·
+          {% if not deck.on_arena and prices.usd %}· {{ prices.usd|usd }}{% endif %}
+        </div>
+        <div class="dchips">
+          {% if check.legal %}<span class="chip ok">Legal</span>{% else %}<a class="chip bad" href="#info" data-tab-link="info">Not legal yet</a>{% endif %}
+          {% if check.bracket %}<a class="chip" href="#info" data-tab-link="info">{% if deck.target_bracket %}Bracket {{ deck.target_bracket }}{% if check.bracket.label != deck.target_bracket|stringformat:"d" %} · cards look like {{ check.bracket.label }}{% endif %}{% else %}Looks like bracket {{ check.bracket.label }}{% endif %}</a>{% endif %}
           {% if deck.on_arena %}
-            {% if wildcards.total %}<a class="bad" href="#wildcards">{{ wildcards.total }} to craft</a>{% elif not has_arena %}<a class="warn" href="{% url 'collection:arena' %}">import your Arena collection</a>{% else %}<span class="ok">you have every card on Arena</span>{% endif %}
-          {% elif missing_count or short %}
-            {% if missing_count %}<span class="bad">{{ missing_count }} not owned</span>{% endif %}{% if missing_count and short %} · {% endif %}{% if short %}<span class="warn">{{ short|length }} short</span>{% endif %}
-          {% else %}<span class="ok">you own every card</span>{% endif %}
-          {% if proxy_count %}· {{ proxy_count }} prox{{ proxy_count|pluralize:"y,ies" }}{% endif %}
+            {% if wildcards.total %}<a class="chip bad" href="#info" data-tab-link="info">{{ wildcards.total }} to craft</a>{% elif not has_arena %}<a class="chip warn" href="{% url 'collection:arena' %}">Import your Arena collection</a>{% else %}<span class="chip ok">Every card owned on Arena</span>{% endif %}
+          {% else %}
+            {% if missing_count %}<a class="chip bad" href="?group=own" title="Group the cards by whether you own them">{{ missing_count }} not owned</a>{% endif %}
+            {% if short %}<a class="chip warn" href="#info" data-tab-link="info">{{ short|length }} short</a>{% endif %}
+            {% if not missing_count and not short %}<span class="chip ok">You own every card</span>{% endif %}
+          {% endif %}
+          {% if proxy_count %}<span class="chip">{{ proxy_count }} prox{{ proxy_count|pluralize:"y,ies" }}</span>{% endif %}
+          {% if grade %}<a class="chip g-{{ grade.letter }}" href="#stats" data-tab-link="stats" title="Scores the basics: lands, colors, jobs, answers, curve">Grade {{ grade.letter }}</a>{% endif %}
         </div>
       </div>
       <div class="actions">
@@ -61,16 +66,6 @@
       </div>
     </div>
 
-    {% include "decks/_rules.html" with hover=True %}
-
-    {% if short %}
-    <details class="notice warn shortlist">
-      <summary>{{ short|length }} card{{ short|length|pluralize }} in this deck {{ short|length|pluralize:"is,are" }} used in more decks than you own copies of</summary>
-      <ul class="warnlist">{% for item in short %}<li>{{ item.message }}</li>{% endfor %}</ul>
-      <p class="note">Mark a slot as a proxy on the <a href="{% url 'decks:edit' deck.pk %}">edit screen</a> if you share the card on purpose. <a href="{% url 'collection:warnings' %}">Every deck's warnings</a></p>
-    </details>
-    {% endif %}
-
     {% if commander_choices %}
     <section class="notice pickcmd">
       <p><b>Who's the commander?</b> Tap a card to put it in the command zone.</p>
@@ -84,41 +79,38 @@
     </section>
     {% endif %}
 
+    <nav class="dtabs" role="tablist" aria-label="Deck">
+      <button type="button" role="tab" data-view="cards" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="12" height="17" rx="2"/><path d="M19 6v13a2 2 0 0 1-2 2H8"/></svg>Cards <small>{{ total }}</small></button>
+      <button type="button" role="tab" data-view="stats" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Stats</button>
+      <button type="button" role="tab" data-view="test" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>Test</button>
+      <button type="button" role="tab" data-view="info" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Info{% if not check.legal or short or wildcards.total %}<i class="tdot" title="Something needs a look"></i>{% endif %}</button>
+    </nav>
+
     {% if not groups %}
     <p class="muted">This deck is empty. <a href="{% url 'decks:edit' deck.pk %}">Add cards</a> or <a href="{% url 'decks:paste' %}?deck={{ deck.pk }}">paste a list</a>.</p>
     {% else %}
-    <div class="dvbar">
-      <div class="seg" role="group" aria-label="Deck view">
-        <button type="button" data-view="cards" aria-pressed="true">Cards</button>
-        <button type="button" data-view="mana">Mana</button>
-        <button type="button" data-view="odds">Odds</button>
-        <button type="button" data-view="hand">Sample hand</button>
-        <button type="button" data-view="text">Text</button>
-        {% if deck.notes %}<button type="button" data-view="notes">Notes</button>{% endif %}
-      </div>
-      <span class="grow"></span>
-      <input id="deckFind" type="search" placeholder="Find a card" aria-label="Find a card in this deck" data-cards-only>
-      <div class="seg" role="group" aria-label="Card display" data-cards-only>
-        <button type="button" data-mode="list" title="Names in columns">List</button>
-        <button type="button" data-mode="each" title="A picture per copy">Pictures</button>
-        <button type="button" data-mode="stack" title="One picture per card, copies stacked">Stacked</button>
-      </div>
-    </div>
 
     <div data-pane="cards">
+      <div class="dvbar">
+        <input id="deckFind" type="search" placeholder="Find a card in this deck" aria-label="Find a card in this deck">
+        <div class="seg" role="group" aria-label="How to show the cards">
+          <button type="button" data-mode="list" title="Pictures and prices in rows">List</button>
+          <button type="button" data-mode="grid" title="Card pictures">Grid</button>
+          <button type="button" data-mode="compact" title="Names only, in columns">Compact</button>
+          <button type="button" data-mode="stack" title="Overlapping pictures, a pile per group">Stacked</button>
+        </div>
+        <form method="get" class="dvsort" data-autosubmit>
+          <label>Group <select name="group">{% for k, l in groupings.items %}<option value="{{ k }}"{% if k == group_by %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+          <label>Sort <select name="sort">{% for k, l in sorts.items %}<option value="{{ k }}"{% if k == sort_by %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+          <noscript><button class="btn sm" type="submit">Apply</button></noscript>
+        </form>
+      </div>
+      <div class="hlbar" hidden><span>Showing <b data-hl-label></b></span><button class="btn sm" type="button" data-hl-clear>Show every card</button></div>
+      <nav class="gjump" aria-label="Jump to a group">{% for g in shown %}<a href="#{{ g.anchor }}">{{ g.name }} <b>{{ g.count }}</b></a>{% endfor %}</nav>
+      {% if group_by == "job" %}<p class="hint">A card that does more than one job shows in each of them.</p>{% endif %}
       <div class="dvbody">
         <aside class="dvside" aria-label="Deck charts">
           <div class="dviz">
-            {% if deck.on_arena %}
-            <section class="wildbox" id="wildcards">
-              <h2>Wildcards</h2>
-              {% if wildcards.need %}<ul class="wilds">{% for rarity, n in wildcards.need %}<li class="w-{{ rarity }}"><b>{{ n }}</b> {{ rarity }}</li>{% endfor %}</ul>
-              <p class="note">Copies to craft to finish the deck, at each card's lowest rarity on Arena.</p>
-              {% elif has_arena %}<p class="ok">Nothing to craft.</p>
-              {% else %}<p class="note">Import your Arena collection to see what this deck costs. <a href="{% url 'collection:arena' %}">Arena collection</a></p>{% endif %}
-              {% if wildcards.off_arena %}<p class="bad small">Not on Arena: {{ wildcards.off_arena|join:", " }}</p>{% endif %}
-            </section>
-            {% endif %}
             {% if grade %}
             <details class="gradebox g-{{ grade.letter }}">
               <summary><b class="gletter">{{ grade.letter }}</b><span><span class="lbl">Grade</span>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</span></summary>
@@ -150,46 +142,104 @@
           <p class="hint">Hover or tap a bar, color, job, type or rarity to light up its cards. Tap a card for details. Jobs come from Scryfall's card tags.</p>
         </aside>
 
-        <div class="dvmain">
-          <div class="tgroups">
-            {% for group, slots in groups.items %}
-            <section class="tgroup">
-              <h2><span>{{ group }}</span><span>{{ counts|get_item:group }}</span></h2>
-              {% for slot in slots %}{% url 'cards:detail' slot.card_id as detail_url %}
-              <a class="crow st-{{ slot.state.status }}" href="{{ detail_url }}" data-card data-panel="{{ detail_url }}panel/"{% if slot.printing.images %} data-img="{% card_img slot.printing 'normal' 0 %}"{% endif %} data-name="{{ slot.card.name }}" data-mv="{{ slot.mv_key }}" data-c="{{ slot.color_key }}" data-r="{{ slot.rarity }}" data-t="{{ slot.ptype }}" data-roles="{{ slot.roles }}" data-p="{{ slot.problems }}"{% if slot.card.is_game_changer and deck.format.legality_key == 'commander' %} data-gc="1"{% endif %} data-find="{{ slot.card.name|lower }} {{ slot.card.type_line|lower }}">
-                <span class="q">{{ slot.quantity }}</span>
-                <span class="rar {{ slot.rarity }}" title="{{ slot.rarity|default:'unknown rarity' }}"></span>
-                <span class="nm" title="{{ slot.card.type_line }}">{{ slot.card.name }}</span>
-                {% include "decks/_status.html" %}{% if slot.card.is_game_changer and deck.format.legality_key == 'commander' %}<span class="badge gc" title="Game Changer: counts toward the deck's bracket">GC</span>{% endif %}{% if slot.allowed %}<span class="badge" title="Not legal, but your group allows it">house rule</span>{% elif slot.illegal %}<span class="badge miss" title="See the rules check above">rules</span>{% endif %}
-                <span class="cost">{{ slot.card.mana_cost|mana }}</span>
-              </a>
-              {% endfor %}
-            </section>
-            {% endfor %}
-          </div>
-
-          <div class="pgroups each">
-            {% for group, slots in groups.items %}
-            <section class="pgroup" data-group="{{ group }}">
-              <h2><span>{{ group }}</span><span>{{ counts|get_item:group }}</span></h2>
-              <div class="prow">{% for slot in slots %}{% for _ in slot.copies %}{% include "decks/_tile.html" with stacked=False %}{% endfor %}{% endfor %}</div>
-            </section>
-            {% endfor %}
-          </div>
-
-          <div class="pgroups stacked">
-            {% for group, slots in groups.items %}
-            <section class="pgroup">
-              <h2><span>{{ group }}</span><span>{{ counts|get_item:group }}</span></h2>
-              <div class="prow">{% for slot in slots %}{% include "decks/_tile.html" with stacked=True %}{% endfor %}</div>
-            </section>
-            {% endfor %}
-          </div>
+        <div class="dvmain dgroups">
+          {% for g in shown %}
+          <section class="dgroup" id="{{ g.anchor }}" data-group="{{ g.name }}">
+            <h2><span>{{ g.name }}</span><span class="gmeta"><b>{{ g.count }}</b>{% if g.value and not deck.on_arena %} · {{ g.value|usd }}{% endif %}</span></h2>
+            <div class="dcards">{% for slot in g.slots %}{% include "decks/_dcard.html" %}{% endfor %}</div>
+          </section>
+          {% endfor %}
         </div>
       </div>
     </div>
 
-    <div data-pane="mana" hidden>
+    <div data-pane="stats" hidden>
+      <div class="statgrid">
+        <section class="sbox wide">
+          <h2>Mana value</h2>
+          <div class="slegend">{% for c in stats.curve_colors %}<span data-hl="c:{{ c.key }}"><i class="sw" style="background:var(--{% if c.key == 'M' %}gold{% else %}{{ c.key }}{% endif %})"></i>{{ c.name }} <b>{{ c.count }}</b></span>{% endfor %}</div>
+          <div class="mvchart" role="img" aria-label="Spells by mana value">
+            {% for b in stats.curve %}<div class="mvcol" data-hl="mv:{{ b.key }}" title="{{ b.total }} spell{{ b.total|pluralize }} at mana value {{ b.label }}{% for s in b.colors %} · {{ s.name }} {{ s.n }}{% endfor %}">
+              <span class="mvbar" style="--h:{{ b.height }}"><em>{{ b.total|default:"" }}</em>{% for s in b.colors %}<i style="flex-grow:{{ s.n }};background:var(--{% if s.key == 'M' %}gold{% else %}{{ s.key }}{% endif %})"></i>{% endfor %}</span>
+              <span class="mvlab">{{ b.label }}</span>
+            </div>{% endfor %}
+          </div>
+          <p class="sfoot">Average <b>{{ stats.avg_mv }}</b> · Total <b>{{ stats.total_mv }}</b> · lands left out</p>
+        </section>
+
+        <section class="sbox">
+          <h2>Colored mana in costs</h2>
+          {% if stats.pips.total %}<div class="spie"><div class="pie" style="background:{{ stats.pips.gradient }}" role="img" aria-label="Colored mana symbols in the spells' costs"></div>
+          <ul class="plegend">{% for l in stats.pips.legend %}<li data-hl="c:{{ l.color }}">{{ l.color|pip }} {{ l.name }} <b>{{ l.count }}</b> <span>{{ l.pct }}%</span></li>{% endfor %}</ul></div>
+          {% else %}<p class="muted">No colored mana symbols.</p>{% endif %}
+        </section>
+
+        <section class="sbox">
+          <h2>Mana sources</h2>
+          {% if stats.makes.total %}<div class="spie"><div class="pie" style="background:{{ stats.makes.gradient }}" role="img" aria-label="Cards that make each color of mana"></div>
+          <ul class="plegend">{% for l in stats.makes.legend %}<li>{{ l.color|pip }} {% if l.color == "C" %}Colorless{% else %}{{ l.name }}{% endif %} <b>{{ l.count }}</b></li>{% endfor %}</ul></div>
+          <p class="sfoot">Lands, rocks and creatures that can make each color.</p>
+          {% else %}<p class="muted">Nothing here makes mana.</p>{% endif %}
+        </section>
+
+        <section class="sbox">
+          <h2>Card types</h2>
+          <ul class="hbars">{% for t in stats.types %}<li data-hl="t:{{ t.label }}"><span>{{ t.label }}</span><b>{{ t.count }}</b><i style="--w:{{ t.width }}%"></i></li>{% endfor %}
+          {% if check.game_changers %}<li data-hl="gc" title="{{ check.game_changers|join:', ' }}"><span>Game Changers</span><b>{{ check.game_changers|length }}</b></li>{% endif %}</ul>
+        </section>
+
+        {% if stats.subtypes %}
+        <section class="sbox" data-subtypes>
+          <h2>Subtypes
+            <select aria-label="Subtypes of which card type">{% for st in stats.subtypes %}<option value="{{ forloop.counter0 }}">{{ st.type }}</option>{% endfor %}</select>
+          </h2>
+          {% for st in stats.subtypes %}
+          <div data-subtype="{{ forloop.counter0 }}"{% if not forloop.first %} hidden{% endif %}>
+            <ul class="hbars">{% for r in st.short %}<li><span>{{ r.label }}</span><b>{{ r.count }} <small>{{ r.pct }}%</small></b><i style="--w:{{ r.width }}%"></i></li>{% endfor %}</ul>
+            {% if st.rows|length > st.short|length %}<details class="smore"><summary>All {{ st.rows|length }}</summary>
+              <ul class="hbars">{% for r in st.rows %}<li><span>{{ r.label }}</span><b>{{ r.count }} <small>{{ r.pct }}%</small></b><i style="--w:{{ r.width }}%"></i></li>{% endfor %}</ul></details>{% endif %}
+          </div>
+          {% endfor %}
+        </section>
+        {% endif %}
+
+        <section class="sbox">
+          <h2>What the cards do{% if targets %} <small>usual range</small>{% endif %}</h2>
+          <div class="jobs">
+          {% for j in jobs %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}{% if j.low is not None %}; most decks run {{ j.low }}–{{ j.high }}{% endif %}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" title="Find {{ j.label|lower }} for this deck, yours first" aria-label="Find {{ j.label|lower }} for this deck">find</a>{% endif %}</span><b>{{ j.count }}</b>{% if j.low is not None %}<small>{{ j.low }}–{{ j.high }}</small>{% endif %}<i style="--w:{{ j.width }}%"></i></div>{% endfor %}
+          </div>
+          {% if targets %}<h3 class="lbl">Answers on the battlefield <small>· 3+ each</small></h3>
+          <div class="jobs">{% for j in answers %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" title="{{ j.count }} card{{ j.count|pluralize }} that remove {{ j.label|lower }}s already in play (counters and bounce don't count)"><span>{{ j.label }}s</span><b>{{ j.count }}</b><small>{{ j.low }}+</small><i style="--w:{{ j.width }}%"></i></div>{% endfor %}</div>{% endif %}
+          <p class="sfoot">Jobs come from Scryfall's card tags.</p>
+        </section>
+
+        {% if grade %}
+        <section class="sbox gradebox g-{{ grade.letter }}" id="grade">
+          <h2>Grade</h2>
+          <p class="gtop"><b class="gletter">{{ grade.letter }}</b><span>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</span></p>
+          <ul class="gparts">{% for p in grade.parts %}<li class="g{{ p.status }}"><span>{{ p.label }}</span><b>{{ p.points|floatformat:"-1" }}/{{ p.max }}</b><small>{{ p.note }}</small></li>{% endfor %}</ul>
+          <p class="sfoot">Scores the basics (lands, colors, jobs, answers, curve), not power or synergy. A deck that breaks the rules gets F.</p>
+        </section>
+        {% endif %}
+
+        <section class="sbox">
+          <h2>Rarity</h2>
+          <ul class="hbars">{% for r in stats.rarity %}<li data-hl="r:{{ r.key }}"><span><span class="rar {{ r.key }}"></span> {{ r.key|capfirst }}</span><b>{{ r.count }}</b></li>{% endfor %}</ul>
+        </section>
+
+        {% if stats.tokens %}
+        <section class="sbox wide">
+          <h2>Tokens <small>{{ stats.tokens|length }} kind{{ stats.tokens|length|pluralize }}</small></h2>
+          <ul class="tokens">{% for t in stats.tokens %}
+            <li>{% if t.token.images %}<a class="tkimg" href="{% url 'cards:token_image' t.token.scryfall_id 'large' %}" target="_blank" rel="noopener" title="Open a large picture"><img src="{% url 'cards:token_image' t.token.scryfall_id 'normal' %}" alt="" loading="lazy" width="244" height="340"></a>{% endif %}
+              <div><b>{{ t.token.label }}</b><small>{{ t.token.type_line }}</small>{% if t.token.oracle_text %}<p>{{ t.token.oracle_text|mana }}</p>{% endif %}
+              <p class="tkby">Made by {% for c in t.makers %}{% url 'cards:detail' c.pk as cu %}<a href="{{ cu }}" data-panel="{{ cu }}panel/">{{ c.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p></div></li>
+          {% endfor %}</ul>
+        </section>
+        {% endif %}
+
+        <section class="sbox wide">
+          <h2>Mana base</h2>
       <div class="managrid">
         <section class="mbox">
           <span class="lbl">Lands</span>
@@ -216,9 +266,25 @@
         </section>
         {% endif %}
       </div>
+        </section>
+      </div>
+      <p class="hint">Tap a bar, color, type, job or rarity to see those cards.</p>
     </div>
 
-    <div data-pane="odds" hidden data-odds>
+    <div data-pane="test" hidden>
+      <section class="sbox">
+        <h2>Sample hand</h2>
+        {{ hand_cards|json_script:"handData" }}
+        <div class="row handbar">
+          <button class="btn primary" type="button" data-hand="new">New hand</button>
+          <button class="btn" type="button" data-hand="mulligan">Mulligan</button>
+          <button class="btn" type="button" data-hand="draw">Draw a card</button>
+          <span class="note" data-hand-info></span>
+        </div>
+        <div class="prow handrow" data-hand-out></div>
+      </section>
+      <section class="sbox" data-odds>
+        <h2>Draw odds</h2>
       {{ odds_cards|json_script:"oddsData" }}
       <div class="oddsq">
         <span>Chance to see at least</span>
@@ -236,23 +302,77 @@
       <div class="oddsturns" data-o-turns></div>
       <span class="lbl">Lands in your opening seven</span>
       <div class="oddsturns hand" data-o-hand></div>
-      <p class="hint">Counts the {{ odds_cards|length }} different cards in the library (the commander starts in the command zone). No mulligans, no card draw.</p>
+      <p class="hint">Counts the      <p class="hint">Counts the {{ odds_cards|length }} different cards in the library (the commander starts in the command zone). No mulligans, no card draw.</p>
+      </section>
     </div>
 
-    <div data-pane="hand" hidden>
-      <div class="row handbar">
-        <button class="btn primary" type="button" data-hand="new">New hand</button>
-        <button class="btn" type="button" data-hand="mulligan">Mulligan</button>
-        <button class="btn" type="button" data-hand="draw">Draw a card</button>
-        <span class="note" data-hand-info></span>
+    <div data-pane="info" hidden>
+      <div class="infogrid">
+        {% if check.problems or check.allowed %}{% include "decks/_rules.html" with hover=True %}{% else %}<section class="notice ok-box"><b>Legal in {{ deck.format.name }}.</b></section>{% endif %}
+
+        {% if check.bracket %}
+        <section class="sbox">
+          <h2>Bracket</h2>
+          <p class="bbig"><b>{{ check.bracket.label }}</b>{% if deck.target_bracket %} <span class="muted">· you aim for {{ deck.target_bracket }}</span>{% endif %}</p>
+          <p class="note">{% if check.bracket.reasons %}{{ check.bracket.reasons|join:"; "|capfirst }}.{% else %}No Game Changers, mass land denial or extra turns.{% endif %}
+          The bracket from the cards is only a minimum: combos and how hard the deck plays are up to you. <a href="{% url 'decks:settings' deck.pk %}">Set the bracket you aim for</a></p>
+          {% if check.game_changers %}<p class="note">Game Changers: {% for n in check.game_changers %}<a href="#" data-hl="gc">{{ n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        </section>
+        {% endif %}
+
+        {% if deck.on_arena %}
+        <section class="sbox wildbox" id="wildcards">
+          <h2>Wildcards</h2>
+          {% if wildcards.need %}<ul class="wilds">{% for rarity, n in wildcards.need %}<li class="w-{{ rarity }}"><b>{{ n }}</b> {{ rarity }}</li>{% endfor %}</ul>
+          <p class="note">Copies to craft to finish the deck, at each card's lowest rarity on Arena.</p>
+          {% elif has_arena %}<p class="ok">Nothing to craft.</p>
+          {% else %}<p class="note">Import your Arena collection to see what this deck costs. <a href="{% url 'collection:arena' %}">Arena collection</a></p>{% endif %}
+          {% if wildcards.off_arena %}<p class="bad small">Not on Arena: {{ wildcards.off_arena|join:", " }}</p>{% endif %}
+        </section>
+        {% else %}
+        <section class="sbox">
+          <h2>Value <small>{{ total }} cards</small></h2>
+          <div class="stores">
+            <div><span>TCGplayer</span><b>{{ prices.usd|usd }}</b></div>
+            <div><span>Cardmarket</span><b>€{{ prices.eur|floatformat:2 }}</b></div>
+            <div><span>MTGO</span><b>{{ prices.tix|floatformat:2 }} tix</b></div>
+          </div>
+          {% if prices.no_usd or prices.no_eur %}<p class="note">{% if prices.no_usd %}{{ prices.no_usd }} card{{ prices.no_usd|pluralize }} without a TCGplayer price{% endif %}{% if prices.no_usd and prices.no_eur %}, {% endif %}{% if prices.no_eur %}{{ prices.no_eur }} without a Cardmarket price{% endif %}.</p>{% endif %}
+          <p class="note"><a href="{% url 'collection:value' %}?deck={{ deck.pk }}">Value over time</a></p>
+        </section>
+
+        <section class="sbox">
+          <h2>Cards to buy</h2>
+          {% if prices.missing %}
+          <p class="bbig"><b>{{ prices.missing|length }}</b> <span class="muted">card{{ prices.missing|length|pluralize }} · about {{ prices.missing_usd|usd }}</span></p>
+          <pre class="pre small" id="buyText">{% for line in prices.missing %}{{ line }}
+{% endfor %}</pre>
+          <div class="row">
+            <button class="btn primary" type="button" data-copy="#buyText" data-copied="List copied: paste it into Mass Entry">Copy the list</button>
+            <a class="btn" href="https://www.tcgplayer.com/massentry" target="_blank" rel="noopener noreferrer">TCGplayer Mass Entry ↗</a>
+            <form method="post" action="{% url 'collection:wishlist_from_deck' deck.pk %}">{% csrf_token %}<button class="btn" type="submit">Put them on a wish list</button></form>
+          </div>
+          {% if short %}<details class="shortlist"><summary>{{ short|length }} card{{ short|length|pluralize }} used in more decks than you own copies of</summary>
+            <ul class="warnlist">{% for item in short %}<li>{{ item.message }}</li>{% endfor %}</ul>
+            <p class="note">Mark a slot as a proxy on the <a href="{% url 'decks:edit' deck.pk %}">edit screen</a> if you share the card on purpose. <a href="{% url 'collection:warnings' %}">Every deck's warnings</a></p></details>{% endif %}
+          {% else %}<p class="ok">You own every card in this deck.</p>{% endif %}
+        </section>
+        {% endif %}
+
+        <section class="sbox notes">
+          <h2>Notes <a class="linkbtn" href="{% url 'decks:settings' deck.pk %}#id_notes">Edit</a></h2>
+          {% if notes_html %}<div class="notebody">{{ notes_html }}</div>{% else %}<p class="muted">No notes yet. Write the plan, the combos, what to mulligan for. **bold**, - bullets and [[Card name]] links work.</p>{% endif %}
+        </section>
+
+        <section class="sbox">
+          <h2>Deck list <button class="linkbtn" type="button" data-copy="#deckText">Copy</button></h2>
+          <p class="note">Paste it into Moxfield, Archidekt or this app's <a href="{% url 'decks:paste' %}">paste screen</a>.</p>
+          <pre class="pre" id="deckText">{{ text }}</pre>
+        </section>
+
+        <p class="note dates">Created {{ deck.created_at|date:"M j, Y" }} · Last changed {{ deck.updated_at|date:"M j, Y g:i A" }}</p>
       </div>
-      <div class="prow handrow" data-hand-out></div>
     </div>
-    <div data-pane="text" hidden>
-      <p class="note">Paste this into Moxfield, Archidekt or this app's <a href="{% url 'decks:paste' %}">paste screen</a>.</p>
-      <pre class="pre" id="deckText">{{ text }}</pre>
-    </div>
-    {% if deck.notes %}<div data-pane="notes" hidden><p>{{ deck.notes|linebreaksbr }}</p></div>{% endif %}
     {% endif %}
   </section>
 </div>

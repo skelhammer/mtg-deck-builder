@@ -8,15 +8,18 @@ from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from cards.models import COLORS
+
+from cards.models import COLORS, Card
+from cards.templatetags.mtg import card_img
 
 from . import decklist, history, importing, ownership, rules
 from .grade import grade as deck_grade
 from .mana import mana_check
 from .roles import ANSWERS, BY_KEY, ROLES, SHOWN, card_roles
-from . import arena
+from . import ai, arena, deck_page
 from .forms import AddSlotForm, DeckForm, PasteDeckForm, SlotForm
 from .models import Deck, DeckSlot, Finish, FormatProfile, OwnedCopy
 
@@ -317,12 +320,29 @@ def deck_view(request, pk):
             slot.foil = slot.card_id in foils
     counts = {k: sum(s.quantity for s in v) for k, v in groups.items()}
     states = [s.status for s in statuses.values()]
+    checks = deck_check(deck, groups)
+    slots = [s for g in groups.values() for s in g]
+    mana = mana_check(deck, slots, deck_identity(deck))
+    # Grouping and order stick for the session, so every deck opens the way you last looked at one.
+    view_by = request.GET.get("group") or request.session.get("deck_group", "type")
+    view_sort = request.GET.get("sort") or request.session.get("deck_sort", "name")
+    view_by = view_by if view_by in deck_page.GROUPINGS else "type"
+    view_sort = view_sort if view_sort in deck_page.SORTS else "name"
+    request.session["deck_group"], request.session["deck_sort"] = view_by, view_sort
+    shown = deck_page.regroup(groups, view_by, view_sort)
+    prices = deck_page.deck_prices(groups)
+    by_name = {s.card.name.lower(): s.card_id for s in slots}
     return render(
         request,
         "decks/view.html",
         {
             "deck": deck,
             "groups": groups,
+            "shown": shown,
+            "group_by": view_by,
+            "sort_by": view_sort,
+            "groupings": deck_page.GROUPINGS,
+            "sorts": deck_page.SORTS,
             "counts": counts,
             "total": deck.card_count() - deck.card_count(DeckSlot.Board.SIDEBOARD),
             "identity": deck_identity(deck),
@@ -332,16 +352,38 @@ def deck_view(request, pk):
             "has_arena": deck.on_arena and arena.has_collection(request.user),
             "proxy_count": states.count("proxy"),
             "charts": deck_charts(groups),
+            "stats": deck_page.deck_stats(groups),
+            "prices": prices,
+            "notes_html": ai.render(deck.notes, lambda name: _note_link(name, by_name)) if deck.notes else "",
             "text": deck_text(groups),
             "sidebar": deck_sidebar(request.user),
             "commander_choices": commander_choices(deck, groups),
             "rarities": ["common", "uncommon", "rare", "mythic"],
-            **(checks := deck_check(deck, groups)),
-            "mana": (mana := mana_check(deck, [s for g in groups.values() for s in g], deck_identity(deck))),
+            **checks,
+            "mana": mana,
             "grade": deck_grade(deck, checks["check"], checks["jobs"], checks["answers"], mana),
             "odds_roles": [("land", "Lands")] + [(k, BY_KEY[k].label) for k in SHOWN],
+            "hand_cards": [
+                {"n": s.card.name, "q": s.quantity, "l": s.is_land,
+                 "img": card_img(s.printing, "normal", 0), "panel": reverse("cards:detail", args=[s.card_id]) + "panel/"}
+                for s in slots if s.board == DeckSlot.Board.MAIN
+            ],
         },
     )
+
+
+def _note_link(name, by_name):
+    """A [[Card]] in the deck's notes: a link to the card if the deck or the card data knows it."""
+    from django.utils.html import escape
+
+    card_id = by_name.get(name.lower())
+    if card_id is None:
+        card = Card.objects.filter(name__iexact=name).only("pk").first()
+        card_id = card.pk if card else None
+    if card_id is None:
+        return escape(name)
+    url = reverse("cards:detail", args=[card_id])
+    return f'<a href="{escape(url)}" data-panel="{escape(url)}panel/">{escape(name)}</a>'
 
 
 @require_POST

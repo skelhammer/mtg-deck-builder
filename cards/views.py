@@ -13,7 +13,7 @@ from collection.forms import AddCopyForm
 from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy, SavedSearch
 
 from . import images
-from .models import COLORS, Card, CardTag, OracleTag, Printing, SyncLog
+from .models import COLORS, Card, CardTag, OracleTag, Printing, SyncLog, Token
 from .search import CardSearchForm, popular_tags, rank_by_name, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
 from .templatetags.mtg import card_img
@@ -203,6 +203,21 @@ def image(request, scryfall_id, size, face):
         url = printing.image_url(size, face)
         if url:
             return redirect(url)  # online but uncached fetch failed: let the browser try
+        raise Http404("No image")
+    response = FileResponse(path.open("rb"), content_type="image/jpeg")
+    patch_cache_control(response, private=True, max_age=60 * 60 * 24 * 30)
+    return response
+
+
+def token_image(request, scryfall_id, size):
+    if size not in SIZES:
+        raise Http404
+    token = get_object_or_404(Token, pk=scryfall_id)
+    path = images.get_image(token, size, 0)
+    if path is None:
+        url = token.image_url(size, 0)
+        if url:
+            return redirect(url)
         raise Http404("No image")
     response = FileResponse(path.open("rb"), content_type="image/jpeg")
     patch_cache_control(response, private=True, max_age=60 * 60 * 24 * 30)

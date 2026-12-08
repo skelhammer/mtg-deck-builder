@@ -40,7 +40,7 @@
   </footer>
   <div id="cardPeek" class="cardpeek" hidden aria-hidden="true"></div>
   <div id="cardModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Card details">
-    <div class="mbox"><div class="mhd"><h2>Card details</h2><button class="iconbtn" type="button" data-modal-close aria-label="Close" title="Close (Esc)">✕</button></div><div class="mslot"></div></div>
+    <div class="mbox"><div class="mhd"><h2>Card details</h2><span class="mnav" hidden><button class="iconbtn" type="button" data-modal-step="-1" aria-label="Previous card" title="Previous card (←)">‹</button><span data-modal-pos></span><button class="iconbtn" type="button" data-modal-step="1" aria-label="Next card" title="Next card (→)">›</button></span><button class="iconbtn" type="button" data-modal-close aria-label="Close" title="Close (Esc)">✕</button></div><div class="mslot"></div></div>
   </div>
   <script src="{% static 'js/app.js' %}" defer></script>
   {% endif %}

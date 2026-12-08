@@ -1,0 +1,12 @@
+{% load mtg %}{% url 'cards:detail' slot.card_id as detail_url %}<a class="dc ck-{{ slot.ck }} st-{{ slot.state.status }}{% if slot.foil %} foil{% endif %}{% if slot.illegal %} illegal{% endif %}" href="{{ detail_url }}" data-card data-panel="{{ detail_url }}panel/"{% if slot.printing.images %} data-img="{% card_img slot.printing 'normal' 0 %}"{% endif %} data-name="{{ slot.card.name }}" data-mv="{{ slot.mv_key }}" data-c="{{ slot.color_key }}" data-r="{{ slot.rarity }}" data-t="{{ slot.ptype }}" data-roles="{{ slot.roles }}" data-p="{{ slot.problems }}"{% if slot.card.is_game_changer and deck.format.legality_key == 'commander' %} data-gc="1"{% endif %} data-find="{{ slot.card.name|lower }} {{ slot.card.type_line|lower }}" data-q="{{ slot.quantity }}" data-cc="{{ slot.card.colors|join:'' }}" aria-label="{{ slot.quantity }} {{ slot.card.name }}{% if slot.state.status == 'missing' %}, not owned{% elif slot.state.status == 'short' %}, short{% endif %}">
+  <span class="dc-q">{{ slot.quantity }}</span>
+  <span class="dc-art" aria-hidden="true">{% if slot.printing.images %}<img src="{% card_img slot.printing 'art_crop' 0 %}" alt="" loading="lazy">{% endif %}</span>
+  <span class="dc-pic" aria-hidden="true">{% if slot.printing.images %}<img src="{% card_img slot.printing 'normal' 0 %}" alt="" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ slot.card.name }}</span>{% endif %}</span>
+  <span class="dc-main">
+    <span class="dc-name">{{ slot.card.name }}</span>
+    <span class="dc-sub"><span class="rar {{ slot.rarity }}" aria-hidden="true"></span>{% if slot.printing %}{{ slot.printing.set_code|upper }} #{{ slot.printing.collector_number }}{% endif %}<span class="dc-type"> · {{ slot.card.type_line }}</span></span>
+  </span>
+  <span class="dc-badges">{% include "decks/_status.html" %}{% if slot.card.is_game_changer and deck.format.legality_key == 'commander' %}<span class="badge gc" title="Game Changer: counts toward the deck's bracket">GC</span>{% endif %}{% if slot.allowed %}<span class="badge" title="Not legal, but your group allows it">house rule</span>{% elif slot.illegal %}<span class="badge miss" title="Breaks this format's rules: see Info">rules</span>{% endif %}{% if deck.on_arena and not slot.card.arena_rarity %}<span class="badge miss">not on Arena</span>{% endif %}</span>
+  <span class="dc-cost">{{ slot.card.mana_cost|mana }}</span>
+  <span class="dc-price">{% if slot.price is not None %}{{ slot.price|usd }}{% endif %}</span>
+</a>

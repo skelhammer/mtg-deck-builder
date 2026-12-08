@@ -89,7 +89,7 @@
   let peekTimer = null, hideTimer = null, token = 0;
   function showPeek(row) {
     const url = row.dataset.img;
-    if (!peek || !url) return;
+    if (!peek || !url || row.closest(".deck-mode-grid, .deck-mode-stack")) return;
     const tok = ++token;
     const place = () => {
       if (tok !== token) return;
@@ -151,17 +151,60 @@
     $(".mbox", modal).focus?.();
     return true;
   }
-  function closeCard() { if (modal && !modal.hidden) { modal.hidden = true; document.body.style.overflow = ""; } }
-  if (modal) {
-    modal.addEventListener("click", e => { if (e.target === modal || e.target.closest("[data-modal-close]")) closeCard(); });
+  function closeCard() { if (modal && !modal.hidden) { modal.hidden = true; document.body.style.overflow = ""; browse = null; } }
+  /* Flip through a deck's cards in the pop-up: arrows, arrow keys or a swipe. */
+  let browse = null;
+  function browseTo(i) {
+    if (!browse || i < 0 || i >= browse.list.length) return;
+    browse.i = i;
+    const nav = $(".mnav", modal);
+    nav.hidden = false;
+    $("[data-modal-pos]", nav).textContent = `${i + 1} / ${browse.list.length}`;
+    $('[data-modal-step="-1"]', nav).disabled = i === 0;
+    $('[data-modal-step="1"]', nav).disabled = i === browse.list.length - 1;
+    openCard(browse.list[i].dataset.panel);
   }
-  document.addEventListener("keydown", e => { if (e.key === "Escape") closeCard(); });
+  function browseFrom(el) {
+    const root = el.closest("[data-pane]");
+    const list = root ? $$("[data-card]", root).filter(c => c.offsetParent !== null) : [];
+    if (!modal || list.length < 2) return false;
+    browse = { list, i: list.indexOf(el) };
+    browseTo(browse.i);
+    return true;
+  }
+  if (modal) {
+    modal.addEventListener("click", e => {
+      if (e.target === modal || e.target.closest("[data-modal-close]")) closeCard();
+      const step = e.target.closest("[data-modal-step]");
+      if (step && browse) browseTo(browse.i + Number(step.dataset.modalStep));
+    });
+    let x0 = null, y0 = null;
+    modal.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    modal.addEventListener("touchend", e => {
+      if (x0 === null || !browse) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) browseTo(browse.i + (dx < 0 ? 1 : -1));
+      x0 = null;
+    }, { passive: true });
+  }
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeCard();
+    const flip = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (flip && browse && modal && !modal.hidden && !e.target.matches("input, select, textarea")) {
+      e.preventDefault(); browseTo(browse.i + flip);
+    }
+  });
 
   function bindCards(root) {
     $$("[data-panel]", root).forEach(el => {
       el.addEventListener("click", e => {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;  // new tab: follow the link
-        e.preventDefault(); hidePeek(true); openCard(el.dataset.panel);
+        e.preventDefault(); hidePeek(true);
+        if (!(el.matches(".dc") && browseFrom(el))) {
+          browse = null;
+          if (modal) $(".mnav", modal).hidden = true;
+          openCard(el.dataset.panel);
+        }
       });
       if (el.classList.contains("pcard")) return;
       el.addEventListener("mouseenter", () => {
@@ -311,25 +354,33 @@
     countPicked();
   }
 
-  /* ---- deck view ---- */
+  /* ---- deck view: tabs (Cards, Stats, Test, Info), card display modes, highlights ---- */
   const deck = $("#deckView");
   if (deck) {
+    const MODES = ["list", "grid", "compact", "stack"];
     const setMode = mode => {
-      deck.classList.remove("deck-mode-list", "deck-mode-each", "deck-mode-stack");
+      MODES.forEach(m => deck.classList.remove("deck-mode-" + m));
       deck.classList.add("deck-mode-" + mode);
       $$("[data-mode]", deck).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
-      store.set("cardMode", mode);
+      store.set("deckMode", mode);
     };
-    setMode(["list", "each", "stack"].includes(store.get("cardMode", "list")) ? store.get("cardMode", "list") : "list");
+    setMode(MODES.includes(store.get("deckMode", "list")) ? store.get("deckMode", "list") : "list");
     $$("[data-mode]", deck).forEach(b => b.addEventListener("click", () => smoothly(() => setMode(b.dataset.mode))));
 
-    const setView = view => {
+    const TABS = ["cards", "stats", "test", "info"];
+    const setView = (view, push) => {
+      if (!TABS.includes(view)) view = "cards";
       $$("[data-pane]", deck).forEach(p => { p.hidden = p.dataset.pane !== view; });
-      $$("[data-view]", deck).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
-      $$("[data-cards-only]", deck).forEach(el => { el.hidden = view !== "cards"; });
+      $$("[data-view]", deck).forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === view)));
+      if (push) history.replaceState(null, "", view === "cards" ? location.pathname + location.search : "#" + view);
+      if (view === "test" && dealFirst) dealFirst();
     };
-    $$("[data-view]", deck).forEach(b => b.addEventListener("click", () => smoothly(() => setView(b.dataset.view))));
-    setView("cards");
+    $$("[data-view]", deck).forEach(b => b.addEventListener("click", () => smoothly(() => setView(b.dataset.view, true))));
+    $$("[data-tab-link]", deck).forEach(a => a.addEventListener("click", e => {
+      e.preventDefault();
+      smoothly(() => setView(a.dataset.tabLink, true));
+      $(".dtabs", deck).scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
+    }));
 
     /* Draw odds: hypergeometric chance of seeing at least N of some cards by a turn. */
     const odds = $("[data-odds]", deck);
@@ -363,56 +414,66 @@
     const find = $("#deckFind");
     if (find) find.addEventListener("input", () => {
       const q = find.value.trim().toLowerCase();
-      $$("[data-find]", deck).forEach(el => el.classList.toggle("findoff", !!q && !el.dataset.find.includes(q)));
+      $$("[data-card]", deck).forEach(el => el.classList.toggle("findoff", !!q && !el.dataset.find.includes(q)));
+      $$(".dgroup", deck).forEach(g => g.classList.toggle("findoff", !!q && !$$("[data-card]:not(.findoff)", g).length));
     });
 
     $$("[data-copy]", deck).forEach(b => b.addEventListener("click", () => {
       const src = $(b.dataset.copy);
-      navigator.clipboard.writeText(src.textContent).then(() => toast("Deck list copied"), () => toast("Couldn't copy: select the text instead"));
+      navigator.clipboard.writeText(src.textContent.trim()).then(() => toast(b.dataset.copied || "Deck list copied"), () => toast("Couldn't copy: select the text instead"));
     }));
 
     /* Sample hand: shuffle the main deck (no commander, no sideboard), draw 7, London mulligan, draw. */
     const handOut = $("[data-hand-out]", deck), handInfo = $("[data-hand-info]", deck);
+    let dealFirst = null;
     if (handOut) {
-      const pool = $$(".pgroups.each .pgroup", deck)
-        .filter(g => !["Commander", "Sideboard"].includes(g.dataset.group))
-        .flatMap(g => $$(".pcard", g));
+      const pool = JSON.parse($("#handData").textContent).flatMap(c => Array.from({ length: c.q }, () => c));
       let library = [], hand = [], mulligans = 0;
       const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+      const tile = c => {
+        const a = document.createElement("a");
+        a.className = "pcard"; a.href = c.panel.replace(/panel\/$/, ""); a.dataset.panel = c.panel; a.setAttribute("aria-label", c.n);
+        const box = document.createElement("span"); box.className = "pimg";
+        if (c.img) { const img = document.createElement("img"); img.src = c.img; img.alt = ""; img.width = 244; img.height = 340; box.append(img); }
+        else { const t = document.createElement("span"); t.textContent = c.n; box.append(t); }
+        a.append(box);
+        return a;
+      };
       const render = () => {
-        handOut.innerHTML = "";
-        hand.forEach(t => {
-          const c = t.cloneNode(true);
-          c.classList.remove("hl", "findoff");
-          $$("img", c).forEach(i => i.removeAttribute("loading"));
-          handOut.appendChild(c);
-        });
+        handOut.replaceChildren(...hand.map(tile));
         bindCards(handOut);
-        const lands = hand.filter(t => t.dataset.mv === "land").length;
+        const lands = hand.filter(c => c.l).length;
         handInfo.textContent = `${hand.length} in hand · ${lands} land${lands === 1 ? "" : "s"} · ${library.length} left in library` +
           (mulligans ? ` · mulligan ${mulligans}: put ${mulligans} on the bottom` : "");
       };
       const deal = () => { library = shuffle(pool.slice()); hand = library.splice(0, 7); render(); };
+      dealFirst = () => { if (!hand.length && pool.length) deal(); };
       $$("[data-hand]", deck).forEach(b => b.addEventListener("click", () => {
         if (b.dataset.hand === "new") { mulligans = 0; deal(); }
         else if (b.dataset.hand === "mulligan") { mulligans = Math.min(mulligans + 1, 6); deal(); }
         else if (library.length) { hand.push(library.shift()); render(); }
       }));
-      $$('[data-view="hand"]', deck).forEach(b => b.addEventListener("click", () => { if (!hand.length && pool.length) deal(); }));
     }
 
-    /* Highlight from the charts: hovering a curve bar, a color or a rarity lights up its cards; a click keeps it lit. */
+    /* Subtypes: pick which card type's subtypes to list. */
+    $$("[data-subtypes] select", deck).forEach(sel => sel.addEventListener("change", () => {
+      $$("[data-subtype]", sel.closest("[data-subtypes]")).forEach(d => { d.hidden = d.dataset.subtype !== sel.value; });
+    }));
+
+    /* Highlights: a chart bar, color, job, type or rules line lights up its cards. Hover previews,
+       a click keeps it lit; from the Stats or Info tab a click jumps to the cards. */
     let pinned = null;
     const matches = (el, hl) => {
       const [k, v] = hl.split(":");
       if (k === "mv") return el.dataset.mv === v;
-      if (k === "c") return (el.dataset.c || "").includes(v);
+      if (k === "c") return v === "M" ? (el.dataset.cc || "").length > 1 : v === "C" ? el.dataset.mv !== "land" && !(el.dataset.cc || "") : (el.dataset.c || "").includes(v);
       if (k === "t") return el.dataset.t === v;
       if (k === "role") return (el.dataset.roles || "").split(" ").includes(v);
       if (k === "p") return (el.dataset.p || "").split(" ").includes(v);
       if (k === "gc") return !!el.dataset.gc;
       return el.dataset.r === v;
     };
+    const cardsPane = $('[data-pane="cards"]', deck);
     const show = hl => {
       deck.classList.toggle("hlon", !!hl);
       $$("[data-hl]", deck).forEach(e => {
@@ -421,17 +482,52 @@
         e.setAttribute("aria-pressed", String(e.dataset.hl === pinned));
       });
       $$("[data-card]", deck).forEach(el => el.classList.toggle("hl", !!hl && matches(el, hl)));
+      $$(".dgroup", deck).forEach(g => g.classList.toggle("hlnone", !!hl && !$$("[data-card].hl", g).length));
+      deck.classList.toggle("hlpinned", !!pinned && hl === pinned);
+      if (hlBar) {
+        hlBar.hidden = !(pinned && hl === pinned);
+        const src = $$("[data-hl]", deck).find(e => e.dataset.hl === pinned);
+        const n = $$("[data-card].hl", deck).reduce((a, el) => a + (+el.dataset.q || 1), 0);
+        if (pinned && src) $("[data-hl-label]", hlBar).textContent = labelOf(src) + " · " + n + " card" + (n === 1 ? "" : "s");
+      }
     };
-    const toggle = hl => { pinned = pinned === hl ? null : hl; show(pinned); };
+    const hlBar = $(".hlbar", deck);
+    const COLOR_WORDS = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green", M: "Multicolor", C: "Colorless" };
+    const labelOf = el => {
+      const [k, v] = el.dataset.hl.split(":");
+      if (k === "mv") return v === "land" ? "Lands" : "Mana value " + (v === "7" ? "7+" : v);
+      if (k === "c") return COLOR_WORDS[v] + " cards";
+      if (k === "gc") return "Game Changers";
+      const head = el.querySelector("b") && k === "p" ? el.querySelector("b") : el.querySelector("span") || el;
+      const text = [...head.childNodes].filter(n => n.nodeType === 3 || !n.classList.contains("jfind")).map(n => n.textContent).join("");
+      return text.trim().slice(0, 60) || v;
+    };
+    if (hlBar) $("[data-hl-clear]", hlBar).addEventListener("click", () => { pinned = null; show(null); });
+    const toggle = (hl, el) => {
+      const away = cardsPane && !cardsPane.contains(el);
+      pinned = away ? hl : pinned === hl ? null : hl;
+      if (away) {
+        setView("cards", true);
+        show(pinned);
+        const target = $("[data-card].hl", deck);
+        if (target) target.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
+        return;
+      }
+      show(pinned);
+    };
     $$("[data-hl]", deck).forEach(el => {
-      el.tabIndex = 0; el.setAttribute("role", "button");
-      el.addEventListener("mouseenter", () => show(el.dataset.hl));
-      el.addEventListener("focus", () => show(el.dataset.hl));
-      el.addEventListener("mouseleave", () => show(pinned));
-      el.addEventListener("blur", () => show(pinned));
-      el.addEventListener("click", () => toggle(el.dataset.hl));
-      el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(el.dataset.hl); } });
+      if (!el.matches("a, button")) { el.tabIndex = 0; el.setAttribute("role", "button"); }
+      const inCards = cardsPane && cardsPane.contains(el);
+      if (inCards) {
+        el.addEventListener("mouseenter", () => show(el.dataset.hl));
+        el.addEventListener("focus", () => show(el.dataset.hl));
+        el.addEventListener("mouseleave", () => show(pinned));
+        el.addEventListener("blur", () => show(pinned));
+      }
+      el.addEventListener("click", e => { if (e.target.closest(".jfind")) return; e.preventDefault(); toggle(el.dataset.hl, el); });
+      el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(el.dataset.hl, el); } });
     });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && pinned && (!modal || modal.hidden)) { pinned = null; show(null); } });
     const pie = $(".pie[data-arcs]", deck);
     if (pie && pie.dataset.arcs) {
       const arcs = pie.dataset.arcs.split(",").map(x => { const [k, a, b] = x.split(":"); return { k, a: +a, b: +b }; });
@@ -443,8 +539,11 @@
       pie.style.cursor = "pointer";
       pie.addEventListener("mousemove", e => show(at(e) || pinned));
       pie.addEventListener("mouseleave", () => show(pinned));
-      pie.addEventListener("click", e => { const hl = at(e); if (hl) toggle(hl); });
+      pie.addEventListener("click", e => { const hl = at(e); if (hl) toggle(hl, pie); });
     }
+
+    setView(location.hash.slice(1));
+    addEventListener("hashchange", () => setView(location.hash.slice(1)));
   }
 })();
 

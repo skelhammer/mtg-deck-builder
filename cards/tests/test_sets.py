@@ -99,3 +99,27 @@ class StorePriceTests(DeckTestBase):
         self.assertContains(page, "Cardmarket €1.50")
         self.assertContains(page, "MTGO 0.03 tix")
         self.assertContains(page, 'href="https://www.cardmarket.com/x"')
+
+
+class TokenImportTests(DeckTestBase):
+    def test_import_links_cards_to_their_tokens(self):
+        import gzip, json, tempfile, uuid, pathlib
+
+        from cards.models import Token
+        from cards.sync import import_tokens
+
+        tid = str(uuid.uuid4())
+        rows = [
+            {"id": str(uuid.uuid4()), "oracle_id": str(self.bolt.pk), "layout": "normal", "name": self.bolt.name,
+             "all_parts": [{"component": "token", "id": tid, "name": "Testling"}, {"component": "combo_piece", "id": str(uuid.uuid4()), "name": "x"}]},
+            {"id": tid, "layout": "token", "lang": "en", "name": "Testling", "type_line": "Token Creature — Testling", "power": "2", "toughness": "2",
+             "image_uris": {"normal": "https://cards.scryfall.io/normal/front/a/b/x.jpg"}},
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "default.jsonl.gz"
+            with gzip.open(path, "wt", encoding="utf-8") as f:
+                f.write("\n".join(json.dumps(r) for r in rows))
+            self.assertEqual(import_tokens(path), 1)
+        self.bolt.refresh_from_db()
+        self.assertEqual(self.bolt.tokens, [tid])
+        self.assertEqual(Token.objects.get().label, "2/2 Testling")

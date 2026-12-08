@@ -9,6 +9,7 @@ urlpatterns = [
     path("<uuid:oracle_id>/", views.detail, name="detail"),
     path("<uuid:oracle_id>/panel/", views.panel, name="panel"),
     path("img/<uuid:scryfall_id>/<str:size>/<int:face>.jpg", views.image, name="image"),
+    path("img/token/<uuid:scryfall_id>/<str:size>.jpg", views.token_image, name="token_image"),
     path("autocomplete/", views.autocomplete, name="autocomplete"),
     path("banned/", views.banlist, name="banned"),
     path("saved/", views.search_save, name="search_save"),
