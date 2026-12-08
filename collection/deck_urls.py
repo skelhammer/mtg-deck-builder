@@ -18,6 +18,7 @@ urlpatterns = [
     path("<int:pk>/commander/", views.set_commander, name="set_commander"),
     path("<int:pk>/", views.deck_view, name="view"),
     path("<int:pk>/edit/", views.deck_edit, name="edit"),
+    path("<int:pk>/play/", views.deck_play, name="play"),
     path("<int:pk>/history/", views.deck_history, name="history"),
     path("<int:pk>/popular/", views.deck_popular, name="popular"),
     path("<int:pk>/upgrades/", views.deck_upgrades, name="upgrades"),

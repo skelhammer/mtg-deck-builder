@@ -332,6 +332,11 @@
     </div>
 
     <div data-pane="test" hidden>
+      <section class="sbox playcta">
+        <h2>Practice game</h2>
+        <p>Play the deck alone, turn by turn: draw, play lands and spells, tap, attack your imaginary opponent, track life and tokens.</p>
+        <a class="btn primary" href="{% url 'decks:play' deck.pk %}">Play a practice game</a>
+      </section>
       <section class="sbox">
         <h2>Sample hand</h2>
         {{ hand_cards|json_script:"handData" }}

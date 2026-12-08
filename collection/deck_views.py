@@ -391,6 +391,26 @@ def deck_view(request, pk):
     )
 
 
+def deck_play(request, pk):
+    """The playtester: a solo practice game with the deck (all in the browser)."""
+    deck = _get_deck(request, pk)
+    groups = grouped_slots(deck)
+    slots = [s for g in groups.values() for s in g if s.board in (DeckSlot.Board.COMMANDER, DeckSlot.Board.MAIN)]
+    cards = [
+        {"n": s.card.name, "q": s.quantity, "l": s.is_land, "t": s.card.type_line, "cmd": s.board == DeckSlot.Board.COMMANDER,
+         "img": card_img(s.printing, "normal", 0) if s.printing and s.printing.images else "",
+         "panel": reverse("cards:detail", args=[s.card_id]) + "panel/"}
+        for s in slots
+    ]
+    tokens = [
+        {"n": e["token"].label, "t": e["token"].type_line,
+         "img": reverse("cards:token_image", args=[e["token"].scryfall_id, "normal"]) if e["token"].images else ""}
+        for e in deck_page.deck_tokens(slots)
+    ]
+    life = 40 if deck.format.has_commander and deck.format.deck_size >= 100 else 30 if deck.format.has_commander else 20
+    return render(request, "decks/play.html", {"deck": deck, "play_cards": cards, "play_tokens": tokens, "life": life})
+
+
 def tag_names(user):
     """Every tag the user has put on a deck card, for suggestions."""
     names = set()

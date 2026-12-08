@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Play {{ deck.name }}{% endblock %}
+{% block main_class %}page wide{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</p>
+{{ play_cards|json_script:"playCards" }}
+{{ play_tokens|json_script:"playTokens" }}
+<section class="playtable" id="playTable" data-life="{{ life }}">
+  <header class="pbar">
+    <h1>Practice game</h1>
+    <div class="pstats">
+      <span class="pturn">Turn <b data-turn>1</b></span>
+      <span class="plife" aria-label="Life">
+        <button class="iconbtn" type="button" data-life-step="-1" aria-label="Lose 1 life">−</button>
+        <b data-life>{{ life }}</b>
+        <button class="iconbtn" type="button" data-life-step="1" aria-label="Gain 1 life">+</button>
+      </span>
+      <span>Library <b data-count="library">0</b></span>
+    </div>
+    <div class="pacts">
+      <button class="btn primary" type="button" data-act="next" title="Untap everything and draw a card (N)">Next turn</button>
+      <button class="btn" type="button" data-act="draw" title="Draw a card (D)">Draw</button>
+      <button class="btn" type="button" data-act="untap" title="Untap everything (U)">Untap all</button>
+      <button class="btn" type="button" data-act="mulligan" title="Shuffle your hand back and draw 7; then put one card on the bottom per mulligan">Mulligan</button>
+      <button class="btn" type="button" data-act="shuffle">Shuffle library</button>
+      {% if play_tokens %}<select data-token aria-label="Make a token"><option value="">Make a token…</option>{% for t in play_tokens %}<option value="{{ forloop.counter0 }}">{{ t.n }}</option>{% endfor %}</select>{% endif %}
+      <button class="btn" type="button" data-act="new">New game</button>
+    </div>
+    <p class="pnote" data-note></p>
+  </header>
+
+  <div class="pzones">
+    <div class="pside">
+      <div class="pzone pcommand" data-zone-box="command" hidden><h2>Command zone</h2><div class="pcards" data-zone="command"></div></div>
+      <button class="ppile" type="button" data-pile="library"><span>Library</span><b data-count="library2">0</b></button>
+      <button class="ppile" type="button" data-pile="graveyard"><span>Graveyard</span><b data-count="graveyard">0</b></button>
+      <button class="ppile" type="button" data-pile="exile"><span>Exile</span><b data-count="exile">0</b></button>
+    </div>
+    <div class="pfield">
+      <div class="pzone"><h2>Battlefield</h2><div class="pcards" data-zone="battlefield"><p class="pempty">Tap a card in your hand to play it.</p></div></div>
+      <div class="pzone plands"><h2>Lands <b data-count="lands">0</b></h2><div class="pcards" data-zone="lands"></div></div>
+    </div>
+  </div>
+  <div class="pzone phand"><h2>Hand <b data-count="hand">0</b></h2><div class="pcards" data-zone="hand"></div></div>
+
+  <div class="pmenu" role="menu" hidden></div>
+  <dialog class="ppiles"><form method="dialog"><header><h2 data-pile-title></h2><button class="iconbtn" aria-label="Close">✕</button></header><div class="pcards" data-pile-list></div></form></dialog>
+</section>
+<p class="hint">A goldfish game: play your deck alone to see how it draws and develops. Tap a card for what you can do with it; double-click a permanent to tap it. Keys: D draw, N next turn, U untap all.</p>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/play.js' %}" defer></script>{% endblock %}

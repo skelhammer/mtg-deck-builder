@@ -634,3 +634,17 @@ class DeckFilterDataTests(DeckTestBase):
         self.assertContains(page, 'data-text="')
         self.assertContains(page, 'data-mvn="')
         self.assertContains(page, 'data-artist="')
+
+
+class PlaytesterTests(DeckTestBase):
+    def test_play_page_has_the_deck(self):
+        deck = self.deck("Goldfish", self.bolt, self.rock)
+        page = self.client.get(reverse("decks:play", args=[deck.pk]))
+        self.assertContains(page, 'id="playCards"')
+        self.assertContains(page, self.bolt.name)
+        self.assertContains(page, 'data-life="40"')
+        self.assertContains(self.client.get(reverse("decks:view", args=[deck.pk])), reverse("decks:play", args=[deck.pk]))
+
+    def test_play_page_is_private(self):
+        theirs = self.deck("Theirs", self.rock, user=self.other)
+        self.assertEqual(self.client.get(reverse("decks:play", args=[theirs.pk])).status_code, 404)

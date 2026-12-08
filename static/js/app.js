@@ -277,6 +277,8 @@
     });
   }
   bindCards(document);
+  /* For page scripts (the playtester): show a card's details in the pop-up. */
+  window.mtgOpenCard = url => { browse = null; if (modal) { $(".mnav", modal).hidden = true; fillDeckBar(null); } openCard(url); };
 
   /* ---- filter boxes over a list (e.g. a card's printings) ---- */
   document.addEventListener("input", e => {
