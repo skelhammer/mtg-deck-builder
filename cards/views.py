@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Sum
+from django.db.models import Case, F, Q, Sum, Value, When
+from django.db.models.functions import Least
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.cache import patch_cache_control
@@ -11,7 +12,7 @@ from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy
 
 from . import images
 from .models import COLORS, Card, CardTag, OracleTag, Printing, SyncLog
-from .search import CardSearchForm, popular_tags, search_cards
+from .search import CardSearchForm, popular_tags, rank_by_name, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
 from .templatetags.mtg import card_img
 
@@ -196,10 +197,14 @@ def autocomplete(request):
     q = request.GET.get("q", "").strip()
     if len(q) < 2:
         return JsonResponse({"names": [], "cards": []})
-    base = Card.objects.select_related("default_printing").order_by("name")
-    cards = list(base.filter(name__istartswith=q)[:10])
-    if len(cards) < 10:
-        cards += list(base.filter(name__icontains=q).exclude(name__istartswith=q)[: 10 - len(cards)])
+    every_word = Q()
+    for word in q.split():
+        every_word &= Q(name__icontains=word)
+    cards = list(
+        rank_by_name(Card.objects.select_related("default_printing").filter(every_word), q)
+        # While typing, a prefix ("sol r") is the strongest hint after an exact name.
+        .order_by(Least("name_rank", Case(When(name__istartswith=q, then=Value(2)), default=Value(9))), F("edhrec_rank").asc(nulls_last=True), "name")[:10]
+    )
     return JsonResponse({
         "names": [c.name for c in cards],
         "cards": [

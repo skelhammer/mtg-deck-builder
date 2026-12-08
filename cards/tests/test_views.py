@@ -32,6 +32,16 @@ class SearchTests(LoadedTestCase):
         self.assertEqual(self.names(q="testa")[0], "Testa, the Unifier")
         self.assertIn("Test Bolt", self.names(q="tset bolt"))  # typo-tolerant
 
+    def test_whole_words_beat_substrings_and_popular_cards_lead(self):
+        # "test" is a whole word in both Test cards; Test Rock is more played. "Testa" only contains it.
+        self.assertEqual(self.names(q="test"), ["Test Rock", "Test Bolt", "Testa, the Unifier"])
+        self.assertEqual(self.names(q="bolt test")[0], "Test Bolt")  # every word, any order
+
+    def test_search_page_defaults_to_best_match(self):
+        response = self.client.get(reverse("cards:search"), {"q": "test bolt", "sort": ""})
+        self.assertEqual([c.name for c in response.context["page"]][0], "Test Bolt")
+        self.assertContains(response, '<option value="" selected>Best match</option>', html=True)
+
     def test_color_identity_within(self):
         self.assertEqual(set(self.names(colors=["R"])), {"Test Bolt", "Test Rock"})  # colorless fits anywhere
 

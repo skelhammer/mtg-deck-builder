@@ -13,6 +13,7 @@ from .models import Card, CardTag, OracleTag, Printing, SyncLog
 COLOR_CHOICES = [("W", "White"), ("U", "Blue"), ("B", "Black"), ("R", "Red"), ("G", "Green")]
 FORMAT_CHOICES = [("", "Any format"), ("commander", "Commander legal"), ("standard", "Standard legal")]
 SORT_CHOICES = [
+    ("", "Best match"),
     ("name", "Name"),
     ("mv", "Mana value"),
     ("price", "Cheapest price"),
@@ -140,21 +141,42 @@ def cheapest_price_expr():
     return Subquery(prices)
 
 
+def _words(text):
+    """A Postgres regex matching the text as whole words: "one ring" matches "The One Ring", not "Ondu Rising"."""
+    return r"\m" + re.escape(text) + r"\M"
+
+
+def rank_by_name(qs, name):
+    """Annotate name_rank: the exact name, then whole-word matches, then any card holding every word,
+    then names merely containing the text. Ties go to the more played card (EDHREC rank)."""
+    all_words, every_word = Q(), Q()
+    for word in name.split():
+        all_words &= Q(name__iregex=_words(word))
+        every_word &= Q(name__icontains=word)
+    return qs.annotate(
+        name_rank=Case(
+            When(name__iexact=name, then=Value(0)),
+            # "atraxa" -> both Atraxas before "Atraxa's Fall".
+            When(name__istartswith=f"{name},", then=Value(1)),
+            When(name__iregex=_words(name), then=Value(2)),
+            When(all_words, then=Value(3)),
+            When(name__icontains=name, then=Value(4)),
+            When(every_word, then=Value(5)),
+            default=Value(6),
+        )
+    )
+
+
 def search_cards(data):
     qs = Card.objects.select_related("default_printing")
     name = (data.get("q") or "").strip()
     if name:
-        qs = qs.filter(Q(name__icontains=name) | Q(name__trigram_similar=name)).annotate(
-            similarity=TrigramSimilarity("name", name),
-            # Exact name, then names starting with the query, then the rest.
-            name_rank=Case(
-                When(name__iexact=name, then=Value(0)),
-                # "atraxa" -> "Atraxa, Grand Unifier" before "Atraxa's Fall".
-                When(name__istartswith=f"{name},", then=Value(0)),
-                When(name__istartswith=name, then=Value(1)),
-                When(name__icontains=name, then=Value(2)),
-                default=Value(3),
-            ),
+        every_word = Q()
+        for word in name.split():
+            every_word &= Q(name__icontains=word)
+        qs = rank_by_name(
+            qs.filter(every_word | Q(name__trigram_similar=name)).annotate(similarity=TrigramSimilarity("name", name)),
+            name,
         )
     for word in (data.get("text") or "").split():
         qs = qs.filter(oracle_text__icontains=word)
@@ -187,7 +209,7 @@ def search_cards(data):
 
     sort = data.get("sort") or ("relevance" if name else "name")
     order = {
-        "relevance": ["name_rank", F("similarity").desc(nulls_last=True), "name"],
+        "relevance": ["name_rank", F("edhrec_rank").asc(nulls_last=True), F("similarity").desc(nulls_last=True), "name"],
         "name": ["name"],
         "mv": ["mana_value", "name"],
         "price": [F("cheapest").asc(nulls_last=True), "name"],
