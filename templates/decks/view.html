@@ -25,12 +25,14 @@
       <div>
         <h1>{{ deck.name }}</h1>
         <div class="note">
-          {{ deck.format.name }} · {{ total }}{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards
+          {% if deck.on_arena %}<span class="badge arena">Arena</span> {% endif %}{{ deck.format.name }} · {{ total }}{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards
           {% if identity %}· <span class="pips">{% for c in identity %}{{ c|pip }}{% endfor %}</span>{% endif %}
           · {% if check.legal %}<span class="ok">legal</span>{% else %}<a class="bad" href="#rules">not legal yet</a>{% endif %}
           {% if check.bracket %}· {% if deck.target_bracket %}Bracket {{ deck.target_bracket }}{% if check.bracket.label != deck.target_bracket|stringformat:"d" %} <span class="muted">(cards look like {{ check.bracket.label }})</span>{% endif %}{% else %}<span title="{{ check.bracket.reasons|join:', '|default:'No Game Changers or mass land denial' }}">looks like bracket {{ check.bracket.label }}</span>{% endif %}{% endif %}
           ·
-          {% if missing_count or short %}
+          {% if deck.on_arena %}
+            {% if wildcards.total %}<a class="bad" href="#wildcards">{{ wildcards.total }} to craft</a>{% elif not has_arena %}<a class="warn" href="{% url 'collection:arena' %}">import your Arena collection</a>{% else %}<span class="ok">you have every card on Arena</span>{% endif %}
+          {% elif missing_count or short %}
             {% if missing_count %}<span class="bad">{{ missing_count }} not owned</span>{% endif %}{% if missing_count and short %} · {% endif %}{% if short %}<span class="warn">{{ short|length }} short</span>{% endif %}
           {% else %}<span class="ok">you own every card</span>{% endif %}
           {% if proxy_count %}· {{ proxy_count }} prox{{ proxy_count|pluralize:"y,ies" }}{% endif %}
@@ -103,6 +105,16 @@
       <div class="dvbody">
         <aside class="dvside" aria-label="Deck charts">
           <div class="dviz">
+            {% if deck.on_arena %}
+            <section class="wildbox" id="wildcards">
+              <h2>Wildcards</h2>
+              {% if wildcards.need %}<ul class="wilds">{% for rarity, n in wildcards.need %}<li class="w-{{ rarity }}"><b>{{ n }}</b> {{ rarity }}</li>{% endfor %}</ul>
+              <p class="note">Copies to craft to finish the deck, at each card's lowest rarity on Arena.</p>
+              {% elif has_arena %}<p class="ok">Nothing to craft.</p>
+              {% else %}<p class="note">Import your Arena collection to see what this deck costs. <a href="{% url 'collection:arena' %}">Arena collection</a></p>{% endif %}
+              {% if wildcards.off_arena %}<p class="bad small">Not on Arena: {{ wildcards.off_arena|join:", " }}</p>{% endif %}
+            </section>
+            {% endif %}
             {% if grade %}
             <details class="gradebox g-{{ grade.letter }}">
               <summary><b class="gletter">{{ grade.letter }}</b><span><span class="lbl">Grade</span>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</span></summary>
@@ -140,11 +152,11 @@
             <section class="tgroup">
               <h2><span>{{ group }}</span><span>{{ counts|get_item:group }}</span></h2>
               {% for slot in slots %}{% url 'cards:detail' slot.card_id as detail_url %}
-              <a class="crow st-{{ slot.state.status }}" href="{{ detail_url }}" data-card data-panel="{{ detail_url }}panel/"{% if slot.printing.images %} data-img="{% card_img slot.printing 'normal' 0 %}"{% endif %} data-name="{{ slot.card.name }}" data-mv="{{ slot.mv_key }}" data-c="{{ slot.color_key }}" data-r="{{ slot.rarity }}" data-t="{{ slot.ptype }}" data-roles="{{ slot.roles }}" data-p="{{ slot.problems }}"{% if slot.card.is_game_changer %} data-gc="1"{% endif %} data-find="{{ slot.card.name|lower }} {{ slot.card.type_line|lower }}">
+              <a class="crow st-{{ slot.state.status }}" href="{{ detail_url }}" data-card data-panel="{{ detail_url }}panel/"{% if slot.printing.images %} data-img="{% card_img slot.printing 'normal' 0 %}"{% endif %} data-name="{{ slot.card.name }}" data-mv="{{ slot.mv_key }}" data-c="{{ slot.color_key }}" data-r="{{ slot.rarity }}" data-t="{{ slot.ptype }}" data-roles="{{ slot.roles }}" data-p="{{ slot.problems }}"{% if slot.card.is_game_changer and deck.format.legality_key == 'commander' %} data-gc="1"{% endif %} data-find="{{ slot.card.name|lower }} {{ slot.card.type_line|lower }}">
                 <span class="q">{{ slot.quantity }}</span>
                 <span class="rar {{ slot.rarity }}" title="{{ slot.rarity|default:'unknown rarity' }}"></span>
                 <span class="nm" title="{{ slot.card.type_line }}">{{ slot.card.name }}</span>
-                {% include "decks/_status.html" %}{% if slot.card.is_game_changer %}<span class="badge gc" title="Game Changer: counts toward the deck's bracket">GC</span>{% endif %}{% if slot.allowed %}<span class="badge" title="Not legal, but your group allows it">house rule</span>{% elif slot.illegal %}<span class="badge miss" title="See the rules check above">rules</span>{% endif %}
+                {% include "decks/_status.html" %}{% if slot.card.is_game_changer and deck.format.legality_key == 'commander' %}<span class="badge gc" title="Game Changer: counts toward the deck's bracket">GC</span>{% endif %}{% if slot.allowed %}<span class="badge" title="Not legal, but your group allows it">house rule</span>{% elif slot.illegal %}<span class="badge miss" title="See the rules check above">rules</span>{% endif %}
                 <span class="cost">{{ slot.card.mana_cost|mana }}</span>
               </a>
               {% endfor %}

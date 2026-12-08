@@ -16,6 +16,7 @@ from . import decklist, history, importing, ownership, rules
 from .grade import grade as deck_grade
 from .mana import mana_check
 from .roles import ANSWERS, BY_KEY, ROLES, SHOWN, card_roles
+from . import arena
 from .forms import AddSlotForm, DeckForm, PasteDeckForm, SlotForm
 from .models import Deck, DeckSlot, Finish, FormatProfile, OwnedCopy
 
@@ -235,8 +236,11 @@ def find_query(deck):
     """Search filters for cards this deck could play: its colors and format, not already in it."""
     from urllib.parse import urlencode
 
-    params = [("format", deck.format.legality_key if deck.format.legality_key in ("commander", "standard") else ""),
-              ("not_in", deck.pk), ("sort", "popular")]
+    from cards.search import FORMAT_CHOICES
+
+    known = {key for key, _ in FORMAT_CHOICES}
+    params = [("format", deck.format.legality_key if deck.format.legality_key in known else ""),
+              ("not_in", deck.pk), ("sort", "popular"), ("arena", "on" if deck.on_arena else "")]
     params += [("colors", c) for c in deck_identity(deck)]
     return urlencode([(k, v) for k, v in params if v != ""])
 
@@ -310,8 +314,10 @@ def deck_view(request, pk):
             "counts": counts,
             "total": deck.card_count() - deck.card_count(DeckSlot.Board.SIDEBOARD),
             "identity": deck_identity(deck),
-            "short": ownership.overcommitted(request.user, deck),
+            "short": [] if deck.on_arena else ownership.overcommitted(request.user, deck),
             "missing_count": states.count("missing"),
+            "wildcards": arena.wildcards(deck, statuses) if deck.on_arena else None,
+            "has_arena": deck.on_arena and arena.has_collection(request.user),
             "proxy_count": states.count("proxy"),
             "charts": deck_charts(groups),
             "text": deck_text(groups),
@@ -384,7 +390,7 @@ def deck_edit(request, pk):
             "add_form": AddSlotForm(),
             "total": deck.card_count() - deck.card_count(DeckSlot.Board.SIDEBOARD),
             "identity": deck_identity(deck),
-            "short": ownership.overcommitted(request.user, deck),
+            "short": [] if deck.on_arena else ownership.overcommitted(request.user, deck),
             "check": deck_check(deck, groups)["check"],
         },
     )
@@ -498,7 +504,8 @@ def deck_paste(request):
 def _save_pasted(owner, data, lines):
     mode = data["mode"]
     if mode == PasteDeckForm.MODE_NEW:
-        deck = Deck.objects.create(owner=owner, name=data["name"].strip(), format=data["format"])
+        platform = Deck.Platform.ARENA if data["format"].arena_only else (data.get("platform") or Deck.Platform.PAPER)
+        deck = Deck.objects.create(owner=owner, name=data["name"].strip(), format=data["format"], platform=platform)
     else:
         deck = data["deck"]
         history.before_change(deck)

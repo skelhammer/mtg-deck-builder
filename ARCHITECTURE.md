@@ -6,7 +6,7 @@ How the MTG Deck Builder is put together, the decisions behind it, and the rules
 
 A personal Commander deck builder for casual play that:
 
-1. Holds a whole collection and every deck, with quantities and condition.
+1. Holds a whole collection and every deck, with quantities and condition, for paper and for MTG Arena.
 2. Checks every deck for legality (Commander first; Standard for deck checks only).
 3. Suggests synergy upgrades within a budget, preferring cards already owned, then cheap cards printed after the collection's newest card.
 4. Shows which spare cards are worth selling, at online and cash prices.
@@ -70,6 +70,7 @@ flowchart LR
 - `cards/sync.py` runs the pipeline; the Settings button starts it on a background thread and the page polls `/cards/settings/sync/status/`. A process lock plus a `running` `SyncLog` row prevent two syncs at once; a sync stuck for two hours is marked failed.
 - Each `SyncLog` stores the `updated_at` of the three files used, so an unchanged sync costs one API call.
 - Tokens, emblems and art cards are skipped. Arena-only cards are removed after printings load, unless a deck uses one.
+- `Card.arena_rarity` is the card's lowest rarity on MTG Arena (what a wildcard costs), read from every printing's `games`, digital ones included; empty means not on Arena.
 - Double-faced, split and adventure cards keep per-face text in `card_faces`; top-level fields join the faces (`{2}{G} // ...`, text separated by `//`).
 - Upserts use `bulk_create(update_conflicts=True)` in batches of 1,000. A full sync takes about a minute.
 
@@ -163,6 +164,8 @@ All local and rule-based, from synced data; only Commander Spellbook needs the n
 - **Better options:** owned cards that do every job a deck card does, cost no more, are the same kind of card, and are played far more (EDHREC rank); spare copies first (`collection/upgrades.py`).
 - **Popular cards:** what other players run with the commander, from EDHREC, marked owned and in the deck (`collection/edhrec.py`).
 - **Compare** two decks side by side, and **History**: the deck's cards are saved before each round of changes, with what changed and a way back (`collection/history.py`).
+- **MTG Arena:** a deck is played on paper or on Arena (Historic Brawl, Standard Brawl, Historic, Timeless and Alchemy are Arena-only formats). The Arena collection is a count per card (`ArenaCard`), imported from an Arena collection CSV and kept apart from the paper binders. One Arena copy serves every deck, so Arena decks never warn about sharing; they show the wildcards left to craft by rarity and flag cards that aren't on Arena (`collection/arena.py`). Brackets and Game Changers apply to Commander only.
+- **Wish lists:** cards wanted but not owned. ManaBox wish-list binders import into them, a deck can put what it's missing on its own list, and a bought card moves into a binder (`collection/wishlists.py`).
 - **Players:** everyone with a login keeps their own collection and decks; the Players page and card pages share counts only. Staff accounts add players.
 
 **Deck stats:** mana curve and average mana value; land count and color sources against color requirements; counts of ramp, card draw, targeted removal and board wipes from tags; combos present and one card away; estimated bracket from the Game Changer count plus Commander Spellbook's estimate.

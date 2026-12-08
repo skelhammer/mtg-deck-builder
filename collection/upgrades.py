@@ -47,14 +47,19 @@ def better_options(deck, slots, identity, include_used=False):
         return []
     in_deck = {s.card_id for s in slots}
     key = deck.format.legality_key
-    owned_ids = ownership.owned_counts(deck.owner)
+    if deck.on_arena:  # one Arena copy serves every deck, so every Arena card is spare
+        from .arena import counts as arena_counts
+
+        owned_ids = arena_counts(deck.owner)
+    else:
+        owned_ids = ownership.owned_counts(deck.owner)
     candidates = [
         c for c in Card.objects.filter(pk__in=list(owned_ids)).exclude(pk__in=in_deck)
         if c.edhrec_rank and not is_land(c) and set(c.color_identity) <= set(identity or COLORS)
         and c.legality(key) in ("legal", "restricted")
     ]
     roles = card_roles([s.card for s in played] + candidates)
-    used = ownership.usage(deck.owner, [str(c.pk) for c in candidates])
+    used = {} if deck.on_arena else ownership.usage(deck.owner, [str(c.pk) for c in candidates])
 
     def spare_of(card):
         usage = used.get(str(card.pk))

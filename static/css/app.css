@@ -937,3 +937,26 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .witem .wgot { grid-column: 2 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .witem .wgot select, .witem .wgot input { width: auto; max-width: 200px; }
 @media (min-width: 900px) { .witem { grid-template-columns: 52px minmax(0, 1fr) auto auto minmax(280px, auto); } .witem .wgot { grid-column: auto; justify-content: flex-end; } }
+
+/* MTG Arena */
+.badge.arena { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--text); }
+.wilds { list-style: none; padding: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 8px; }
+.wilds li, .wilds a { display: inline-flex; gap: 6px; align-items: baseline; padding: 6px 12px; border-radius: 999px; background: var(--panel2); color: var(--text); text-transform: capitalize; }
+.wilds a { padding: 0; background: none; }
+.wilds a[aria-current] b { text-decoration: underline; }
+.wilds .w-mythic { box-shadow: inset 0 0 0 1.5px #e0702a; }
+.wilds .w-rare { box-shadow: inset 0 0 0 1.5px #c9a53a; }
+.wilds .w-uncommon { box-shadow: inset 0 0 0 1.5px #9fb2c4; }
+.wilds .w-common { box-shadow: inset 0 0 0 1.5px var(--line); }
+.wildbox { margin-bottom: 14px; }
+.wildbox h2 { font-size: 15px; margin: 0 0 8px; }
+.arena-tot { margin: 4px 0 12px; }
+.arena-find { margin: 10px 0 14px; gap: 8px; }
+.arena-find input { max-width: 320px; }
+.arenagrid { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.arenagrid a { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; padding: 6px 10px 6px 6px; border-radius: var(--r2); background: var(--panel); box-shadow: var(--sh1); color: var(--text); }
+.arenagrid a:hover { text-decoration: none; box-shadow: var(--sh2); }
+.arenagrid img { width: 40px; height: auto; border-radius: 3px; }
+.arenagrid span { display: grid; min-width: 0; }
+.arenagrid b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.arenagrid small { color: var(--muted); }

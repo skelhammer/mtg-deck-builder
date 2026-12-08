@@ -168,7 +168,7 @@ def printing_from_json(data, as_of):
 CARD_FIELDS = [
     f.name
     for f in Card._meta.concrete_fields
-    if f.name not in ("oracle_id", "default_printing", "first_released_at", "updated_at")
+    if f.name not in ("oracle_id", "default_printing", "first_released_at", "updated_at", "arena_rarity")
 ] + ["updated_at"]
 PRINTING_FIELDS = [
     f.name
@@ -218,6 +218,39 @@ def import_printings(path, as_of, progress=None):
                 progress(f"Importing printings: {count:,}")
     count += _flush(Printing, batch, ["scryfall_id"], PRINTING_FIELDS)
     return count
+
+
+RARITY_ORDER = {"common": 0, "uncommon": 1, "rare": 2, "mythic": 3}
+
+
+def import_arena_rarities(path, progress=None):
+    """Mark which cards are on MTG Arena and the lowest rarity they have there (what a wildcard costs).
+
+    Arena printings include digital-only ones (Arena reprint sets), which aren't stored as printings,
+    so this reads every printing in the file.
+    """
+    if progress:
+        progress("Finding the cards on MTG Arena")
+    lowest = {}
+    for data in iter_jsonl(path):
+        if "arena" not in data.get("games", []):
+            continue
+        oracle_id = oracle_id_of(data)
+        if not oracle_id:
+            continue
+        rarity = data.get("rarity", "")
+        if rarity not in RARITY_ORDER:
+            rarity = "rare"  # special / bonus rarity: crafted with a rare wildcard
+        if oracle_id not in lowest or RARITY_ORDER[rarity] < RARITY_ORDER[lowest[oracle_id]]:
+            lowest[oracle_id] = rarity
+    current = {str(oid): r for oid, r in Card.objects.values_list("oracle_id", "arena_rarity")}
+    changed = [
+        Card(oracle_id=oid, arena_rarity=lowest.get(oid, ""))
+        for oid, old in current.items()
+        if lowest.get(oid, "") != old
+    ]
+    Card.objects.bulk_update(changed, ["arena_rarity"], batch_size=2000)
+    return sum(1 for oid in current if oid in lowest)
 
 
 def link_cards_to_printings(representative):
@@ -367,6 +400,7 @@ def run_sync(sync_log, client=None, force=False):
         progress("Linking cards to printings")
         link_cards_to_printings(representative)
         cards = Card.objects.count()  # after Arena-only cards are dropped
+        import_arena_rarities(paths["default_cards"], progress)
         taggings = import_oracle_tags(paths["oracle_tags"], progress)
 
         sync_log.status = SyncLog.Status.SUCCESS

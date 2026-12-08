@@ -8,7 +8,7 @@
 <form method="get" class="row banbar">
   <div class="seg" role="group" aria-label="List">
     <a href="?format={{ profile.slug }}" {% if show == "banned" %}aria-current="true"{% endif %}>Banned</a>
-    {% if profile.has_commander %}<a href="?format={{ profile.slug }}&show=gc" {% if show == "gc" %}aria-current="true"{% endif %}>Game Changers</a>{% endif %}
+    {% if profile.legality_key == 'commander' %}<a href="?format={{ profile.slug }}&show=gc" {% if show == "gc" %}aria-current="true"{% endif %}>Game Changers</a>{% endif %}
   </div>
   <input type="hidden" name="show" value="{{ show }}">
   <select name="format" aria-label="Format" data-autosubmit>{% for p in profiles %}<option value="{{ p.slug }}" {% if p == profile %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>

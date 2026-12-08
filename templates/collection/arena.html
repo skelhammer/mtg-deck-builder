@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}MTG Arena collection{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'collection:list' %}">Collection</a> ›</nav>
+<div class="pagehead">
+  <div><h1>MTG Arena</h1>
+  <p class="note">{% if totals.cards %}{{ totals.cards }} different cards · {{ totals.copies }} copies{% if updated %} · imported {{ updated|date:"M j, Y" }}{% endif %}{% else %}Your digital cards, kept apart from the paper ones. One copy on Arena serves every deck, so Arena decks only show what's left to craft.{% endif %}</p></div>
+  <div class="actions">
+    <details class="popform"{% if not totals.cards %} open{% endif %}><summary class="btn primary">Import Arena collection</summary>
+      <form method="post" action="{% url 'collection:arena_import' %}" enctype="multipart/form-data" class="popbody">{% csrf_token %}
+        <input type="file" name="file" accept=".csv,text/csv" required aria-label="Arena collection CSV">
+        <button class="btn primary" type="submit">Import</button>
+        <p class="note">A CSV with a Name column and a Count column, from an Arena collection exporter. It replaces the Arena cards here; paper cards aren't touched.</p>
+      </form>
+    </details>
+  </div>
+</div>
+{% if totals.cards %}
+<ul class="wilds arena-tot">{% for r, n in by_rarity %}<li class="w-{{ r }}"><a href="?rarity={{ r }}"{% if rarity == r %} aria-current="true"{% endif %}><b>{{ n }}</b> {{ r }}</a></li>{% endfor %}</ul>
+{% if arena_decks %}<p class="note">Arena decks: {% for d in arena_decks %}<a href="{% url 'decks:view' d.pk %}">{{ d.name }}</a> <span class="muted">({{ d.format.name }})</span>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+<form method="get" class="row arena-find">
+  <input type="search" name="q" value="{{ q }}" placeholder="Find a card" aria-label="Find a card">
+  {% if rarity %}<input type="hidden" name="rarity" value="{{ rarity }}">{% endif %}
+  <button class="btn" type="submit">Find</button>{% if q or rarity %} <a href="?">Show all</a>{% endif %}
+</form>
+<ul class="arenagrid">
+  {% for a in page %}{% url 'cards:detail' a.card_id as u %}
+  <li><a href="{{ u }}" data-panel="{{ u }}panel/">{% if a.card.default_printing.images %}<img src="{% card_img a.card.default_printing 'small' 0 %}" alt="" loading="lazy" width="146" height="204">{% endif %}<span><b>{{ a.card.name }}</b><small><span class="rar {{ a.card.arena_rarity }}"></span>×{{ a.count }}</small></span></a></li>
+  {% empty %}<li class="muted">No cards match.</li>
+  {% endfor %}
+</ul>
+{% if page.has_other_pages %}<nav class="pager">{% if page.has_previous %}<a class="btn" href="?q={{ q|urlencode }}&rarity={{ rarity }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}<span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="btn" href="?q={{ q|urlencode }}&rarity={{ rarity }}&page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+{% endif %}
+{% endblock %}

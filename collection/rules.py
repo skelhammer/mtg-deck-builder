@@ -177,9 +177,16 @@ def check_deck(deck, slots=None):
         if outside:
             problems.append(Problem("identity", "Outside the commander's colors", outside))
 
-    game_changers = sorted({s.card.name for s in played if s.card.is_game_changer})
+    if deck.on_arena:
+        off_arena = sorted({s.card.name for s in played if not s.card.arena_rarity and not s.card.is_basic_land})
+        if off_arena:
+            problems.append(Problem("not_on_arena", "Not on MTG Arena", off_arena))
+
+    # Brackets and Game Changers are Commander's; Brawl has its own ban list instead.
+    is_commander = profile.legality_key == "commander"
+    game_changers = sorted({s.card.name for s in played if s.card.is_game_changer}) if is_commander else []
     bracket = None
-    if profile.has_commander:
+    if is_commander:
         roles = card_roles({s.card for s in played})
         land_denial = sorted({s.card.name for s in played if "land-denial" in roles.get(s.card_id, ())})
         extra_turns = sorted({s.card.name for s in played if "extra-turns" in roles.get(s.card_id, ())})

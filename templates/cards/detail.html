@@ -17,6 +17,7 @@
   <section class="panel">
     {% if others %}<p class="note others">Also owned by {% for o in others %}<b>{{ o.owner__username }}</b> ×{{ o.n }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
     <h2>You own</h2>
+    {% if card.arena_rarity %}<p class="note arena-line"><span class="badge arena">Arena</span> {{ card.arena_rarity|capfirst }} on Arena{% if arena_count %} · <b>you have {{ arena_count }}</b>{% endif %}</p>{% endif %}
     {% if owned %}
     <p><strong>{{ owned_total }}</strong> cop{{ owned_total|pluralize:"y,ies" }}</p>
     <ul class="plain">{% for o in owned %}<li><a href="{% url 'collection:copy_edit' o.pk %}?next={{ request.path|urlencode }}">{{ o.quantity }}× {{ o.printing.set_code|upper }} #{{ o.printing.collector_number }}</a> · {{ o.get_condition_display }}{% if o.finish != "nonfoil" %} · {{ o.get_finish_display }}{% endif %}{% if o.location %} · {{ o.location }}{% endif %}</li>{% endfor %}</ul>

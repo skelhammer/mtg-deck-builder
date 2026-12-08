@@ -6,6 +6,7 @@
   <section class="card-panel">
     <h2>Collection CSV</h2>
     <p>Upload a ManaBox export: the whole collection, or a single binder. You'll see what changes before anything is saved, and importing the same file twice never doubles anything.</p>
+    <p class="note">Playing on MTG Arena? Your digital cards go on the <a href="{% url 'collection:arena' %}">MTG Arena page</a>, apart from the paper ones.</p>
     <form method="post" enctype="multipart/form-data" class="stack">
       {% csrf_token %}
       <label class="upload">

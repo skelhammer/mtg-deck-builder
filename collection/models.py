@@ -20,6 +20,8 @@ class FormatProfile(models.Model):
     sideboard_size = models.PositiveSmallIntegerField(default=0)
     # Key into Card.legalities, e.g. "commander" or "standard".
     legality_key = models.CharField(max_length=30)
+    # Played only on MTG Arena (Historic Brawl, Historic...): its decks are Arena decks.
+    arena_only = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["name"]
@@ -73,6 +75,13 @@ class Deck(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="decks")
     name = models.CharField(max_length=200)
     format = models.ForeignKey(FormatProfile, on_delete=models.PROTECT, related_name="decks")
+
+    class Platform(models.TextChoices):
+        PAPER = "paper", "Paper"
+        ARENA = "arena", "MTG Arena"
+
+    # Paper decks use the cards in binders; Arena decks use the Arena collection.
+    platform = models.CharField(max_length=10, choices=Platform.choices, default=Platform.PAPER)
     target_bracket = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)]
     )
@@ -99,6 +108,10 @@ class Deck(models.Model):
 
     def commanders(self):
         return [s.card for s in self.slots.all() if s.board == DeckSlot.Board.COMMANDER]
+
+    @property
+    def on_arena(self):
+        return self.platform == self.Platform.ARENA
 
     def card_count(self, board=None):
         return sum(s.quantity for s in self.slots.all() if board is None or s.board == board)
@@ -230,3 +243,20 @@ class WishItem(models.Model):
 
     def __str__(self):
         return f"{self.quantity}x {self.card.name}"
+
+
+class ArenaCard(models.Model):
+    """A card in a player's MTG Arena collection. Arena counts a card across all its printings, and one copy
+    serves every deck, so this is just a count per card; each Arena import replaces the lot."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="arena_cards")
+    card = models.ForeignKey("cards.Card", on_delete=models.CASCADE, related_name="+")
+    count = models.PositiveSmallIntegerField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["card__name"]
+        constraints = [models.UniqueConstraint(fields=["owner", "card"], name="arenacard_unique")]
+
+    def __str__(self):
+        return f"{self.count}x {self.card.name}"

@@ -11,7 +11,16 @@ from django.db.models.functions import Least
 from .models import Card, CardTag, OracleTag, Printing, SyncLog
 
 COLOR_CHOICES = [("W", "White"), ("U", "Blue"), ("B", "Black"), ("R", "Red"), ("G", "Green")]
-FORMAT_CHOICES = [("", "Any format"), ("commander", "Commander legal"), ("standard", "Standard legal")]
+FORMAT_CHOICES = [
+    ("", "Any format"),
+    ("commander", "Commander legal"),
+    ("standard", "Standard legal"),
+    ("brawl", "Historic Brawl legal"),
+    ("standardbrawl", "Standard Brawl legal"),
+    ("historic", "Historic legal"),
+    ("timeless", "Timeless legal"),
+    ("alchemy", "Alchemy legal"),
+]
 SORT_CHOICES = [
     ("", "Best match"),
     ("name", "Name"),
@@ -44,6 +53,7 @@ class CardSearchForm(forms.Form):
     )
     since = forms.DateField(label="Printed since", required=False, widget=forms.DateInput(attrs={"type": "date"}))
     owned = forms.BooleanField(label="Only cards I own", required=False)
+    arena = forms.BooleanField(label="On MTG Arena", required=False)
     not_in = forms.TypedChoiceField(label="Not in deck", required=False, coerce=int, empty_value=None)
     sort = forms.ChoiceField(choices=SORT_CHOICES, required=False)
 
@@ -246,6 +256,8 @@ def search_cards(data, owner=None):
         qs = qs.filter(first_released_at__gte=data["since"])
     if data.get("owned") and owner is not None:
         qs = qs.filter(Exists(OwnedCopy.objects.filter(owner=owner, printing__card=OuterRef("pk"))))
+    if data.get("arena"):
+        qs = qs.exclude(arena_rarity="")
     if data.get("not_in") and owner is not None:
         qs = qs.exclude(Exists(DeckSlot.objects.filter(deck_id=data["not_in"], deck__owner=owner, card=OuterRef("pk"))))
 

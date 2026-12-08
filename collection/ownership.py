@@ -5,6 +5,8 @@
 * Used > available (and at least one owned) -> a warning naming the decks.
 * Not owned at all -> the card belongs on the buy list.
 * Basic lands are assumed to be in unlimited supply and never warn.
+* MTG Arena decks use the Arena collection instead, where one copy serves every deck:
+  a card is short only when this deck alone needs more copies than are owned there.
 """
 
 from collections import defaultdict
@@ -49,7 +51,9 @@ def owned_counts(owner, card_ids=None):
 
 def usage(owner, card_ids=None):
     """{card id: CardUsage} for every non-basic card used (non-proxy) in the owner's decks."""
-    slots = DeckSlot.objects.filter(deck__owner=owner, is_proxy=False).exclude(card__type_line__startswith="Basic ")
+    slots = DeckSlot.objects.filter(deck__owner=owner, deck__platform="paper", is_proxy=False).exclude(
+        card__type_line__startswith="Basic "
+    )
     if card_ids is not None:
         slots = slots.filter(card_id__in=card_ids)
     result = {}
@@ -95,6 +99,8 @@ class SlotStatus:
 
 def slot_statuses(deck):
     """{slot id: SlotStatus} for every slot in a deck."""
+    if deck.on_arena:
+        return _arena_statuses(deck)
     slots = list(deck.slots.select_related("card"))
     items = usage(deck.owner, [s.card_id for s in slots])
     owned = owned_counts(deck.owner, [s.card_id for s in slots])
@@ -115,4 +121,30 @@ def slot_statuses(deck):
         else:
             status = "owned"
         result[slot.pk] = SlotStatus(status, available, item.used if item else 0, others)
+    return result
+
+
+def _arena_statuses(deck):
+    from .arena import counts as arena_counts
+
+    slots = list(deck.slots.select_related("card"))
+    owned = arena_counts(deck.owner, [s.card_id for s in slots])
+    needed = defaultdict(int)
+    for slot in slots:
+        needed[str(slot.card_id)] += slot.quantity
+    result = {}
+    for slot in slots:
+        cid = str(slot.card_id)
+        available, used = owned.get(cid, 0), needed[cid]
+        if slot.card.is_basic_land:
+            status = "basic"
+        elif slot.is_proxy:
+            status = "proxy"
+        elif available == 0:
+            status = "missing"
+        elif available < used:
+            status = "short"
+        else:
+            status = "owned"
+        result[slot.pk] = SlotStatus(status, available, used, [])
     return result

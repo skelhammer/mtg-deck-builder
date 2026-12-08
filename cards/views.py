@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.cache import patch_cache_control
 from django.views.decorators.http import require_POST
 
+from collection.arena import owned_on_arena
 from collection.forms import AddCopyForm
 from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy
 
@@ -74,7 +75,7 @@ def banlist(request):
     )
     if profile is None:
         raise Http404("No formats set up.")
-    show = "gc" if request.GET.get("show") == "gc" and profile.has_commander else "banned"
+    show = "gc" if request.GET.get("show") == "gc" and profile.legality_key == "commander" else "banned"
     cards = Card.objects.select_related("default_printing").order_by("name")
     if show == "gc":
         cards = cards.filter(is_game_changer=True)
@@ -163,6 +164,7 @@ def card_context(request, card):
         "tags": OracleTag.objects.filter(cardtag__card=card).order_by("slug"),
         "decks": card.deck_slots.filter(deck__owner=request.user).select_related("deck"),
         "wishlist_names": list(request.user.wishlists.values_list("name", flat=True)),
+        "arena_count": owned_on_arena(request.user, card) if card.arena_rarity else 0,
         # Counts only: other players' lists stay theirs.
         "others": list(
             OwnedCopy.objects.filter(printing__card=card).exclude(owner=request.user)

@@ -29,6 +29,8 @@ class Card(models.Model):
     is_game_changer = models.BooleanField(default=False)
     is_reserved = models.BooleanField(default=False)
     edhrec_rank = models.PositiveIntegerField(null=True, blank=True)
+    # The lowest rarity the card has on MTG Arena (what a wildcard costs), or "" if it isn't on Arena.
+    arena_rarity = models.CharField(max_length=10, blank=True)
     # Per-face text and costs for double-faced, split and adventure cards.
     card_faces = models.JSONField(default=list, blank=True)
     # Earliest paper printing; used for "new since I stopped" suggestions.

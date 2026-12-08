@@ -63,9 +63,10 @@ class AddCopyForm(forms.Form):
 class DeckForm(forms.ModelForm):
     class Meta:
         model = Deck
-        fields = ["name", "format", "target_bracket", "upgrade_budget", "per_card_cap", "notes"]
+        fields = ["name", "format", "platform", "target_bracket", "upgrade_budget", "per_card_cap", "notes"]
         labels = {
-            "target_bracket": "Target bracket (1–5)",
+            "platform": "Played on",
+            "target_bracket": "Target bracket (1–5, Commander)",
             "upgrade_budget": "Total upgrade budget ($)",
             "per_card_cap": "Max price per card ($)",
         }
@@ -75,8 +76,16 @@ class DeckForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.owner = owner
         self.fields["format"].queryset = FormatProfile.objects.all()
+        self.fields["platform"].required = False
         if not self.instance.pk:
             self.fields["format"].initial = FormatProfile.objects.filter(slug="commander").first()
+
+    def clean(self):
+        data = super().clean()
+        data["platform"] = data.get("platform") or Deck.Platform.PAPER
+        if data.get("format") and data["format"].arena_only:
+            data["platform"] = Deck.Platform.ARENA  # Historic Brawl and the like exist only on Arena
+        return data
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -104,6 +113,7 @@ class PasteDeckForm(forms.Form):
     )
     name = forms.CharField(max_length=200, required=False, label="New deck name")
     format = forms.ModelChoiceField(queryset=FormatProfile.objects.all(), required=False)
+    platform = forms.ChoiceField(choices=Deck.Platform.choices, initial=Deck.Platform.PAPER, label="Played on", required=False)
     deck = forms.ModelChoiceField(queryset=Deck.objects.none(), required=False, label="Existing deck")
 
     def __init__(self, *args, owner=None, **kwargs):
