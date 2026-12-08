@@ -13,7 +13,7 @@ from .test_decks import DeckTestBase
 class ValueHistoryTests(DeckTestBase):
     def test_snapshot_one_point_a_day(self):
         self.own(self.bolt, qty=2)
-        now = timezone.now()
+        now = timezone.localtime().replace(hour=12, minute=0)  # not near midnight, so +5 minutes is the same day
         values.snapshot(self.user, now)
         values.snapshot(self.user, now + dt.timedelta(minutes=5))
         self.assertEqual(ValueSnapshot.objects.filter(owner=self.user, deck=None).count(), 1)

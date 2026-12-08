@@ -35,5 +35,6 @@ urlpatterns = [
     path("wishlists/<int:pk>/delete/", wish_views.wishlist_delete, name="wishlist_delete"),
     path("wishlists/item/<int:pk>/step/", wish_views.wishitem_step, name="wishitem_step"),
     path("wishlists/item/<int:pk>/got/", wish_views.wishitem_got, name="wishitem_got"),
+    path("wishlists/item/<int:pk>/alert/", wish_views.wishitem_alert, name="wishitem_alert"),
     path("wishlists/from-deck/<int:deck_pk>/", wish_views.wishlist_from_deck, name="wishlist_from_deck"),
 ]

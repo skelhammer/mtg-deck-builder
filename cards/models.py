@@ -293,3 +293,21 @@ class PreconCard(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["card"])]
+
+
+class PricePoint(models.Model):
+    """A printing's prices on one day. Kept for printings someone owns, wants or plays in a deck,
+    from each card-data sync onward (Scryfall has no price history to download)."""
+
+    printing = models.ForeignKey(Printing, on_delete=models.CASCADE, related_name="price_points")
+    day = models.DateField()
+    usd = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    usd_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    usd_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+
+    class Meta:
+        ordering = ["day"]
+        constraints = [models.UniqueConstraint(fields=["printing", "day"], name="pricepoint_unique")]
+
+    def price(self, finish="nonfoil"):
+        return {"foil": self.usd_foil, "etched": self.usd_etched}.get(finish, self.usd)

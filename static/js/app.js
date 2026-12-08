@@ -762,7 +762,7 @@ document.addEventListener("click", e => {
 // Line charts: a crosshair snaps to the nearest point and a tooltip shows its date and value.
 document.querySelectorAll("[data-linechart]").forEach(fig => {
   const plot = fig.querySelector(".plot"), svg = plot.querySelector("svg");
-  const data = JSON.parse(document.getElementById("chartdata").textContent);
+  const data = JSON.parse(fig.querySelector("script[type='application/json']").textContent);
   const cross = svg.querySelector(".cross"), dot = plot.querySelector(".dot.hover"), tip = plot.querySelector(".charttip");
   const width = svg.viewBox.baseVal.width;
   const hide = () => { cross.hidden = dot.hidden = tip.hidden = true; };
@@ -775,7 +775,7 @@ document.querySelectorAll("[data-linechart]").forEach(fig => {
     dot.style.left = best.left + "%"; dot.style.top = best.top + "%";
     cross.hidden = dot.hidden = tip.hidden = false;
     tip.replaceChildren();
-    for (const [tag, text] of [["span", best.date], ["b", best.value], ["span", best.cards + " cards"]]) {
+    for (const [tag, text] of [["span", best.date], ["b", best.value], ...(best.cards != null ? [["span", best.cards + " cards"]] : [])]) {
       const el = document.createElement(tag); el.textContent = text; tip.append(el);
     }
     const px = best.left / 100 * box.width + (box.left - plot.getBoundingClientRect().left);

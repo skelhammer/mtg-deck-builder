@@ -54,6 +54,21 @@
     {% else %}<p class="muted">No tags.</p>{% endif %}
   </section>
 </div>
+{% if price_printing %}
+<section class="panel pricehist">
+  <h2>Price history <span class="muted small">{{ price_printing.set_code|upper }} #{{ price_printing.collector_number }}{% if price_finish != "nonfoil" %} · {{ price_finish }}{% endif %}</span>
+  {% if price_change %}<span class="delta small {% if price_change.amount > 0 %}up{% elif price_change.amount < 0 %}down{% endif %}">{% if price_change.amount > 0 %}▲ +{% elif price_change.amount < 0 %}▼ −{% endif %}{{ price_change.amount|absval|usd }}{% if price_change.pct is not None %} ({{ price_change.pct|floatformat:1 }}%){% endif %} since {{ price_change.since|date:"M j" }}</span>{% endif %}</h2>
+  {% if price_chart %}{% include "partials/_linechart.html" with chart=price_chart label="Price" %}
+  {% elif price_points %}<p class="note">Price history started {{ price_printing.price_points.first.day|date:"M j" }}. A point is added at each card-data sync; the chart appears with the second.</p>
+  {% else %}<p class="note">Prices are saved at each card-data sync for cards you own, want or play in a deck.</p>{% endif %}
+</section>
+{% endif %}
+{% if precons %}
+<section class="panel">
+  <h2>In precon decks <span class="muted small">{{ precons|length }}</span></h2>
+  <ul class="inprecons">{% for p in precons %}<li><a href="{% url 'decks:precon' p.pk %}">{{ p.name }}</a> <span class="muted small">{{ p.kind }} · {{ p.set_code|upper }}{% if p.released_at %} · {{ p.released_at|date:"Y" }}{% endif %}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if rulings %}
 <section class="panel rulings">
   <h2>Rulings <span class="muted small">{{ rulings|length }}</span></h2>

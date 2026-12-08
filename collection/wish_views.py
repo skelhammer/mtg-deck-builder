@@ -1,5 +1,7 @@
 """Wish list screens."""
 
+from decimal import Decimal, InvalidOperation
+
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -85,6 +87,26 @@ def wishitem_step(request, pk):
         item.delete()
     else:
         item.save(update_fields=["quantity"])
+    return redirect("collection:wishlist", pk=item.wishlist_id)
+
+
+@require_POST
+def wishitem_alert(request, pk):
+    """Set (or clear, when blank) the price the item should drop to; it re-arms either way."""
+    item = get_object_or_404(WishItem, pk=pk, wishlist__owner=request.user)
+    text = request.POST.get("below", "").strip().lstrip("$").replace(",", "")
+    try:
+        below = Decimal(text) if text else None
+    except InvalidOperation:
+        messages.error(request, "Give the alert as a price, like 4.50.")
+        return redirect("collection:wishlist", pk=item.wishlist_id)
+    item.alert_below = below if below is None or below > 0 else None
+    item.alert_hit_at = item.alert_price = None
+    item.save(update_fields=["alert_below", "alert_hit_at", "alert_price"])
+    if item.alert_below is not None:
+        from .prices import check_alerts
+
+        check_alerts()  # maybe it's already that cheap
     return redirect("collection:wishlist", pk=item.wishlist_id)
 
 

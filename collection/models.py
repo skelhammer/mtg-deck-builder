@@ -259,6 +259,10 @@ class WishItem(models.Model):
     quantity = models.PositiveSmallIntegerField(default=1)
     foil = models.BooleanField(default=False)
     added_at = models.DateTimeField(auto_now_add=True)
+    # Price alert: tell me when it costs this much or less. Set when a sync finds it there.
+    alert_below = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    alert_hit_at = models.DateTimeField(null=True, blank=True)
+    alert_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
 
     class Meta:
         ordering = ["card__name"]

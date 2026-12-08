@@ -1,0 +1,20 @@
+<figure class="linechart" data-linechart>
+  <div class="plot">
+    {% for t in chart.ticks %}<span class="ylab" style="top:{{ t.top }}%">{{ t.label }}</span>{% endfor %}
+    <svg viewBox="0 0 {{ chart.w }} {{ chart.h }}" preserveAspectRatio="none" role="img" aria-label="{{ label }} from {{ chart.first }} to {{ chart.last }}">
+      {% for t in chart.ticks %}<line class="grid" x1="0" x2="{{ chart.w }}" y1="{{ t.y }}" y2="{{ t.y }}"/>{% endfor %}
+      <path class="area" d="{{ chart.area }}"/>
+      <path class="line" d="{{ chart.path }}"/>
+      <line class="cross" y1="0" y2="{{ chart.h }}" x1="0" x2="0" hidden/>
+    </svg>
+    <i class="dot end" style="left:{{ chart.end.left }}%;top:{{ chart.end.top }}%"></i>
+    <i class="dot hover" hidden></i>
+    <div class="charttip" hidden></div>
+  </div>
+  <div class="xlabs"><span>{{ chart.first }}</span><span>{{ chart.last }}</span></div>
+  {{ chart.points|json_script }}
+</figure>
+<details class="charttable"><summary>Show as a table</summary>
+  <table class="cmp"><thead><tr><th>Date</th><th class="num">{{ label }}</th></tr></thead>
+  <tbody>{% for p in chart.points reversed %}<tr><td>{{ p.date }}</td><td class="num">{{ p.value }}</td></tr>{% endfor %}</tbody></table>
+</details>

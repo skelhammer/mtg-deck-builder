@@ -14,7 +14,7 @@ from collection.forms import AddCopyForm
 from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy, SavedSearch
 
 from . import images
-from .models import COLORS, Card, CardTag, OracleTag, Printing, SyncLog, Token
+from .models import COLORS, Card, CardTag, OracleTag, Precon, Printing, SyncLog, Token
 from .search import CardSearchForm, popular_tags, rank_by_name, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
 from .templatetags.mtg import card_img
@@ -183,7 +183,29 @@ def detail(request, oracle_id):
     card = get_object_or_404(Card.objects.select_related("default_printing"), pk=oracle_id)
     context = card_context(request, card)
     context["add_form"] = AddCopyForm(card=card) if context["printings"] else None
+    context.update(price_history(card, context["owned"]))
+    context["precons"] = list(
+        Precon.objects.filter(cards__card=card).distinct().order_by("-released_at")[:40]
+    )
     return render(request, "cards/detail.html", context)
+
+
+def price_history(card, owned):
+    """The price chart on a card page: the version you own (its finish), else the card's usual one."""
+    from collection import prices, values
+
+    copy = owned[0] if owned else None
+    printing = copy.printing if copy else card.default_printing
+    finish = copy.finish if copy else "nonfoil"
+    if printing is None:
+        return {}
+    points = prices.chart_points(printing, finish)
+    if finish != "nonfoil" and len(points) < 2:
+        finish, points = "nonfoil", prices.chart_points(printing, "nonfoil")
+    return {
+        "price_chart": values.chart(points), "price_points": len(points), "price_printing": printing,
+        "price_finish": finish, "price_change": values.change(points, 30) or values.change(points),
+    }
 
 
 def panel(request, oracle_id):

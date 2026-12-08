@@ -531,6 +531,14 @@ def run_sync(sync_log, client=None, force=False):
             snapshot_everyone()
         except Exception as exc:
             log.warning("Value history not updated: %s", exc)
+        try:  # price history of the cards people have or want, and wish-list price alerts
+            from collection.prices import check_alerts, record_prices
+
+            progress("Saving price history")
+            record_prices()
+            check_alerts()
+        except Exception as exc:
+            log.warning("Price history not updated: %s", exc)
 
         sync_log.status = SyncLog.Status.SUCCESS
         sync_log.rows_changed = cards + printings + taggings
