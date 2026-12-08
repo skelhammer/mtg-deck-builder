@@ -21,7 +21,7 @@
     {% for b in binders %}
     <a class="binder" href="?location={{ b.name|default:'-'|urlencode }}" style="--bc:{{ b.color }}">
       {% if b.printing and b.printing.images %}{% card_img b.printing "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy">{% endif %}
-      <span class="bname"><b>{{ b.name|default:"No binder" }}</b><small>{{ b.cards }} card{{ b.cards|pluralize }}</small></span>
+      <span class="bname"><b>{{ b.name|default:"No binder" }}</b><small>{{ b.cards }} card{{ b.cards|pluralize }}{% if b.deck %} · deck{% endif %}</small></span>
       <span class="bval">{{ b.value|usd }}</span>
     </a>
     {% endfor %}
@@ -29,6 +29,19 @@
 </section>
 {% else %}
 <p class="crumbs"><a href="{% url 'collection:list' %}">‹ All binders</a>{% if params.location %} · {% if params.location == "-" %}No binder{% else %}{{ params.location }}{% endif %}{% endif %}</p>
+{% if binder_deck is not None %}
+<form method="post" action="{% url 'decks:from_binder' %}" class="binderdeck panel">
+  {% csrf_token %}<input type="hidden" name="binder" value="{{ params.location }}">
+  {% if binder_deck %}
+  <span>This binder is the deck <a href="{% url 'decks:view' binder_deck.pk %}"><b>{{ binder_deck.name }}</b></a>.</span>
+  <button class="btn" type="submit">Update deck from binder</button>
+  {% else %}
+  <span>Is this binder a deck?</span>
+  <select name="format" aria-label="Deck format">{% for f in formats %}<option value="{{ f.pk }}" {% if f == default_format %}selected{% endif %}>{{ f.name }}</option>{% endfor %}</select>
+  <button class="btn primary" type="submit">Make a deck from this binder</button>
+  {% endif %}
+</form>
+{% endif %}
 {% endif %}
 {% endif %}
 

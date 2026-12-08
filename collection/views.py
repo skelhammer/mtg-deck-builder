@@ -13,7 +13,7 @@ from cards.models import Card, Printing
 
 from . import importing
 from .forms import AddCopyForm, OwnedCopyForm, UploadForm
-from .models import Condition, Finish, FormatProfile, ImportBatch, OwnedCopy
+from .models import Condition, Deck, Finish, FormatProfile, ImportBatch, OwnedCopy
 
 PAGE_SIZE = 100
 PREVIEW_LIMIT = 300
@@ -65,12 +65,14 @@ def binder_summary(owner):
             b["top"], b["top_price"] = printing_id, price
     binders = sorted(rows.values(), key=lambda b: (-b["value"], -b["cards"]))
     printings = Printing.objects.in_bulk([b["top"] for b in binders if b["top"]])
+    decks = {d.source_binder: d for d in Deck.objects.filter(owner=owner, source_binder__in=[b["name"] for b in binders if b["name"]])}
     total_value = sum(b["value"] for b in binders)
     total_cards = sum(b["cards"] for b in binders)
     stops, start = [], 0.0
     for i, b in enumerate(binders):
         b["color"] = BINDER_COLORS[i % len(BINDER_COLORS)]
         b["printing"] = printings.get(b["top"])
+        b["deck"] = decks.get(b["name"])
         share = float(b["value"] / total_value) if total_value else (b["cards"] / total_cards if total_cards else 0)
         end = start + share * 360
         stops.append(f"{b['color']} {start:.1f}deg {max(start, end - 1.5):.1f}deg, transparent {max(start, end - 1.5):.1f}deg {end:.1f}deg")
@@ -80,6 +82,13 @@ def binder_summary(owner):
 
 
 FILTER_PARAMS = ("q", "type", "colors", "location", "set", "condition", "foil", "spare")
+
+
+def _binder_deck(owner, location):
+    """For a single real binder: the deck made from it, False if none yet, None when not viewing one binder."""
+    if not location or location == "-":
+        return None
+    return Deck.objects.filter(owner=owner, source_binder=location).first() or False
 
 
 def collection_list(request):
@@ -127,6 +136,9 @@ def collection_list(request):
             "filtered": filtered,
             "binders": binders,
             "ring": ring,
+            "binder_deck": _binder_deck(owner, params.get("location", "")),
+            "formats": FormatProfile.objects.all(),
+            "default_format": importing.default_format(),
             "totals": totals,
             "filtered_count": page.paginator.count,
             "locations": OwnedCopy.objects.filter(owner=owner).order_by("location").values_list("location", flat=True).distinct(),

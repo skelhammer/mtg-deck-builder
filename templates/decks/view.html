@@ -37,6 +37,7 @@
       <div class="actions">
         <a class="btn" href="{% url 'decks:edit' deck.pk %}">Edit</a>
         <a class="btn" href="{% url 'decks:settings' deck.pk %}">Settings</a>
+        {% if deck.source_binder %}<form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ deck.source_binder }}"><button class="btn" type="submit" title="Match the cards now in the “{{ deck.source_binder }}” binder">Update from binder</button></form>{% endif %}
         <button class="btn primary" type="button" data-copy="#deckText"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy list</button>
       </div>
     </div>
@@ -47,6 +48,19 @@
       <ul class="warnlist">{% for item in short %}<li>{{ item.message }}</li>{% endfor %}</ul>
       <p class="note">Mark a slot as a proxy on the <a href="{% url 'decks:edit' deck.pk %}">edit screen</a> if you share the card on purpose. <a href="{% url 'collection:warnings' %}">Every deck's warnings</a></p>
     </details>
+    {% endif %}
+
+    {% if commander_choices %}
+    <section class="notice pickcmd">
+      <p><b>Who's the commander?</b> Tap a card to put it in the command zone.</p>
+      <div class="cmdpick">
+        {% for slot in commander_choices %}
+        <form method="post" action="{% url 'decks:set_commander' deck.pk %}">{% csrf_token %}<input type="hidden" name="slot" value="{{ slot.pk }}">
+          <button type="submit" class="cmdopt">{% if slot.printing.images %}{% card_img slot.printing "art_crop" 0 as art %}<img src="{{ art }}" alt="" loading="lazy">{% endif %}<span>{{ slot.card.name }}</span></button>
+        </form>
+        {% endfor %}
+      </div>
+    </section>
     {% endif %}
 
     {% if not groups %}

@@ -529,6 +529,23 @@ form.cancel { text-align: right; margin-top: 6px; }
 .vprice.foil span { color: #f0884a; }
 .vprice b { font-size: 15px; }
 
+/* ---------- binder to deck, commander picker, foils ---------- */
+.binderdeck { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 16px; }
+.binderdeck span { flex: 1; min-width: 180px; }
+.binderdeck select { width: auto; }
+.pickcmd p { margin: 0 0 10px; }
+.cmdpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.cmdpick form { margin: 0; }
+.cmdopt { position: relative; width: 100%; height: 76px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--bg2); color: #fff; box-shadow: var(--sh1); transition: transform var(--t), box-shadow var(--t); }
+.cmdopt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cmdopt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgba(0,0,0,.8)); }
+.cmdopt span { position: absolute; left: 8px; right: 8px; bottom: 6px; z-index: 2; font: 600 12.5px/1.2 var(--sans); text-align: left; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.cmdopt:hover, .cmdopt:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--gold), var(--sh2); }
+.pcard.foil .pimg { position: relative; }
+.pcard.foil .pimg::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: color-dodge; opacity: .38;
+  background: linear-gradient(125deg, transparent 20%, #ff6ec7 32%, #ffd36e 42%, #6effa8 52%, #6ec8ff 62%, transparent 75%); background-size: 250% 250%; background-position: 30% 30%; transition: background-position .6s var(--ease); }
+.pcard.foil:hover .pimg::after { background-position: 80% 80%; }
+
 /* ---------- sample hand ---------- */
 .handbar { margin-bottom: 14px; }
 .handrow { --pw: 150px; }

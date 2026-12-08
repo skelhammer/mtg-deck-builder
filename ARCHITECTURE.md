@@ -185,6 +185,7 @@ Other screens:
 - **Card page:** an art banner, then one row per printing, each with its picture, its normal and foil price, and how many you own, with a filter by set.
 - **Search results:** each card shows its cheapest price and how many you own.
 - **Deck page:** a sample hand: draw 7, mulligan, or draw a card.
+- **Binder to deck:** bulk scan a deck into its own ManaBox binder, import, then "Make a deck from this binder" on that binder's collection page (or tick the binder at import). The deck uses the scanned versions, shows foils, and gets its commander picked automatically when only one card can be it (otherwise you tap one). "Update from binder" re-matches the deck after you change the binder.
 - **Phones:** the main tabs sit in a bar at the bottom of the screen.
 
 ## Phases

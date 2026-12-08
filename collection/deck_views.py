@@ -11,9 +11,9 @@ from django.views.decorators.http import require_POST
 
 from cards.models import COLORS
 
-from . import decklist, ownership
+from . import decklist, importing, ownership
 from .forms import AddSlotForm, DeckForm, PasteDeckForm, SlotForm
-from .models import Deck, DeckSlot
+from .models import Deck, DeckSlot, Finish, FormatProfile, OwnedCopy
 
 TYPE_ORDER = ["Commander", "Creature", "Planeswalker", "Battle", "Instant", "Sorcery", "Artifact", "Enchantment", "Land", "Other"]
 
@@ -207,10 +207,32 @@ def deck_delete(request, pk):
     return render(request, "decks/delete.html", {"deck": deck})
 
 
+def binder_foils(deck):
+    """Card ids the deck's binder holds a foil or etched copy of."""
+    if not deck.source_binder:
+        return set()
+    return set(
+        OwnedCopy.objects.filter(owner=deck.owner, location=deck.source_binder)
+        .exclude(finish=Finish.NONFOIL)
+        .values_list("printing__card_id", flat=True)
+    )
+
+
+def commander_choices(deck, groups):
+    """Main-deck slots that could be the commander, while a commander deck has none."""
+    if not deck.format.has_commander or "Commander" in groups:
+        return []
+    return [s for slots in groups.values() for s in slots if s.board == DeckSlot.Board.MAIN and s.card.can_be_commander]
+
+
 def deck_view(request, pk):
     deck = _get_deck(request, pk)
     statuses = ownership.slot_statuses(deck)
     groups = grouped_slots(deck, statuses)
+    foils = binder_foils(deck)
+    for slots in groups.values():
+        for slot in slots:
+            slot.foil = slot.card_id in foils
     counts = {k: sum(s.quantity for s in v) for k, v in groups.items()}
     states = [s.status for s in statuses.values()]
     return render(
@@ -228,9 +250,50 @@ def deck_view(request, pk):
             "charts": deck_charts(groups),
             "text": deck_text(groups),
             "sidebar": deck_sidebar(request.user),
+            "commander_choices": commander_choices(deck, groups),
             "rarities": ["common", "uncommon", "rare", "mythic"],
         },
     )
+
+
+@require_POST
+def deck_from_binder(request):
+    """Make a deck from a binder already in the collection, or update the deck made from it."""
+    binder = request.POST.get("binder", "").strip()
+    cards = importing.deck_cards_from_collection(request.user, binder) if binder else {}
+    if not cards:
+        messages.error(request, "That binder has no cards in your collection.")
+        return redirect("collection:list")
+    existing = Deck.objects.filter(owner=request.user, source_binder=binder).first()
+    profile = FormatProfile.objects.filter(pk=request.POST.get("format") or 0).first() or importing.default_format()
+    with transaction.atomic():
+        deck = importing.sync_deck_from_binder(request.user, binder, cards, profile, keep_proxies=True)
+    if existing:
+        messages.success(request, f"Updated {deck.name} to match the “{binder}” binder.")
+    else:
+        messages.success(request, f"Made {deck.name} from the “{binder}” binder.")
+    return redirect("decks:view", pk=deck.pk)
+
+
+@require_POST
+def set_commander(request, pk):
+    """Move one copy of a main-deck card to the commander board."""
+    deck = _get_deck(request, pk)
+    slot = get_object_or_404(DeckSlot, pk=request.POST.get("slot") or 0, deck=deck, board=DeckSlot.Board.MAIN)
+    with transaction.atomic():
+        if slot.quantity > 1:
+            slot.quantity -= 1
+            slot.save(update_fields=["quantity"])
+        else:
+            slot.delete()
+        DeckSlot.objects.update_or_create(
+            deck=deck,
+            card=slot.card,
+            board=DeckSlot.Board.COMMANDER,
+            defaults={"quantity": 1, "is_proxy": slot.is_proxy, "preferred_printing": slot.preferred_printing},
+        )
+    messages.success(request, f"{slot.card.name} is the commander.")
+    return redirect("decks:view", pk=deck.pk)
 
 
 def deck_edit(request, pk):

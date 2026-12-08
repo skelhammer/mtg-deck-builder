@@ -460,15 +460,23 @@ def save_fixups(batch, fixups):
         )
 
 
+def _deck_cards(real, proxy, printings):
+    """{card id: (real copies, proxy copies, printing id with the most copies)}."""
+    return {
+        cid: (real[cid], proxy[cid], printings[cid].most_common(1)[0][0] if printings[cid] else None)
+        for cid in set(real) | set(proxy)
+    }
+
+
 def deck_cards_from_rows(batch, binder, fixups=None):
-    """{card id: (real copies, proxy copies)} for one binder's rows."""
+    """Deck cards (see ``_deck_cards``) for one binder's rows in an import file."""
     fixups = fixups or {}
-    real, proxy = Counter(), Counter()
+    real, proxy, printings = Counter(), Counter(), defaultdict(Counter)
     card_for_printing = {}
     for row in rows_from_json(batch.rows):
         if row.binder != binder or not row.owned:
             continue
-        card_id = row.card_id
+        card_id, pid = row.card_id, row.printing_id
         if not card_id and fixups.get(row.line):
             pid = fixups[row.line]
             if pid not in card_for_printing:
@@ -476,15 +484,32 @@ def deck_cards_from_rows(batch, binder, fixups=None):
             card_id = card_for_printing[pid]
         if card_id:
             (proxy if row.proxy else real)[card_id] += row.quantity
-    return {cid: (real[cid], proxy[cid]) for cid in set(real) | set(proxy)}
+            if pid:
+                printings[card_id][pid] += row.quantity
+    return _deck_cards(real, proxy, printings)
 
 
-def sync_deck_from_binder(owner, binder, cards, format_profile):
+def deck_cards_from_collection(owner, binder):
+    """Deck cards (see ``_deck_cards``) for the copies already in a binder of the collection."""
+    real, printings = Counter(), defaultdict(Counter)
+    for card_id, pid, qty in OwnedCopy.objects.filter(owner=owner, location=binder).values_list(
+        "printing__card_id", "printing_id", "quantity"
+    ):
+        real[str(card_id)] += qty
+        printings[str(card_id)][str(pid)] += qty
+    return _deck_cards(real, Counter(), printings)
+
+
+def sync_deck_from_binder(owner, binder, cards, format_profile, keep_proxies=False):
     """Create or update the deck linked to ``binder`` so its cards match ``cards``.
 
-    ``cards`` maps card id -> (real copies, proxy copies). A card present only as
-    proxies gets a proxy slot. Cards already marked as commander stay commanders
-    if still present; everything else goes in the main deck.
+    ``cards`` maps card id -> (real copies, proxy copies, printing id). A card
+    present only as proxies gets a proxy slot, and each slot shows the printing
+    the binder holds most of. Cards already marked as commander stay commanders
+    if still present; everything else goes in the main deck. A new commander
+    deck whose binder holds exactly one card that can be a commander gets that
+    card as its commander. ``keep_proxies`` leaves existing proxy slots alone
+    (the collection has no proxies to sync from).
     """
     deck = Deck.objects.filter(owner=owner, source_binder=binder).first()
     if deck is None:
@@ -494,8 +519,12 @@ def sync_deck_from_binder(owner, binder, cards, format_profile):
         deck = Deck.objects.create(owner=owner, name=name, format=format_profile, source_binder=binder)
     slots = {(str(s.card_id), s.board): s for s in deck.slots.all()}
     commanders = {cid for (cid, board) in slots if board == DeckSlot.Board.COMMANDER}
+    if not commanders and deck.format.has_commander:
+        eligible = [str(c.pk) for c in Card.objects.filter(pk__in=list(cards)).only("type_line", "oracle_text") if c.can_be_commander]
+        if len(eligible) == 1:
+            commanders = set(eligible)
     keep = set()
-    for card_id, (real, proxies) in cards.items():
+    for card_id, (real, proxies, printing_id) in cards.items():
         qty = real + proxies
         is_proxy = real == 0
         board = DeckSlot.Board.COMMANDER if card_id in commanders else DeckSlot.Board.MAIN
@@ -503,13 +532,19 @@ def sync_deck_from_binder(owner, binder, cards, format_profile):
             qty = 1
         slot = slots.get((card_id, board))
         if slot:
-            if (slot.quantity, slot.is_proxy) != (qty, is_proxy):
-                slot.quantity, slot.is_proxy = qty, is_proxy
-                slot.save(update_fields=["quantity", "is_proxy"])
+            printing_id = printing_id or slot.preferred_printing_id
+            if (slot.quantity, slot.is_proxy, str(slot.preferred_printing_id or "")) != (qty, is_proxy, str(printing_id or "")):
+                slot.quantity, slot.is_proxy, slot.preferred_printing_id = qty, is_proxy, printing_id
+                slot.save(update_fields=["quantity", "is_proxy", "preferred_printing"])
         else:
-            slot = DeckSlot.objects.create(deck=deck, card_id=card_id, board=board, quantity=qty, is_proxy=is_proxy)
+            slot = DeckSlot.objects.create(
+                deck=deck, card_id=card_id, board=board, quantity=qty, is_proxy=is_proxy, preferred_printing_id=printing_id
+            )
         keep.add(slot.pk)
-    deck.slots.filter(board__in=[DeckSlot.Board.MAIN, DeckSlot.Board.COMMANDER]).exclude(pk__in=keep).delete()
+    stale = deck.slots.filter(board__in=[DeckSlot.Board.MAIN, DeckSlot.Board.COMMANDER]).exclude(pk__in=keep)
+    if keep_proxies:
+        stale = stale.exclude(is_proxy=True)
+    stale.delete()
     return deck
 
 

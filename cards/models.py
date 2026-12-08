@@ -55,6 +55,12 @@ class Card(models.Model):
         return self.legalities.get(format_key, "not_legal")
 
     @property
+    def can_be_commander(self):
+        front = self.type_line.split(" // ")[0]
+        legendary_creature = "Legendary" in front and "Creature" in front
+        return legendary_creature or "can be your commander" in (self.oracle_text or "").lower()
+
+    @property
     def is_basic_land(self):
         return self.type_line.startswith("Basic ") or "— Basic" in self.type_line
 

@@ -170,6 +170,58 @@ class DeckPageTests(DeckTestBase):
         self.assertEqual(OwnedCopy.objects.count(), 1)
 
 
+
+class BinderDeckTests(DeckTestBase):
+    def make(self, binder="Box"):
+        return self.client.post(reverse("decks:from_binder"), {"binder": binder, "format": self.commander.pk})
+
+    def test_make_deck_from_binder_then_update(self):
+        self.own(self.legend, location="Box")
+        self.own(self.rock, qty=2, finish="foil", location="Box")
+        self.own(self.bolt, location="Elsewhere")
+        response = self.make()
+        deck = Deck.objects.get(source_binder="Box")
+        self.assertRedirects(response, reverse("decks:view", args=[deck.pk]))
+        slots = {s.card_id: s for s in deck.slots.all()}
+        self.assertEqual(set(slots), {self.legend.pk, self.rock.pk})  # only that binder's cards
+        self.assertEqual(slots[self.legend.pk].board, DeckSlot.Board.COMMANDER)  # the only possible commander
+        self.assertEqual(slots[self.rock.pk].quantity, 2)
+        self.assertEqual(slots[self.rock.pk].preferred_printing, self.rock.default_printing)  # the scanned version
+        view = self.client.get(reverse("decks:view", args=[deck.pk]))
+        self.assertContains(view, "pcard st-owned foil")
+        self.assertContains(view, "Update from binder")
+
+        self.own(self.bolt, location="Box")
+        OwnedCopy.objects.filter(location="Box", printing__card=self.rock).update(quantity=1)
+        self.make()
+        slots = {s.card_id: s for s in Deck.objects.get(pk=deck.pk).slots.all()}
+        self.assertEqual(Deck.objects.count(), 1)  # updated, not duplicated
+        self.assertEqual(slots[self.rock.pk].quantity, 1)
+        self.assertIn(self.bolt.pk, slots)
+        self.assertEqual(slots[self.legend.pk].board, DeckSlot.Board.COMMANDER)
+
+    def test_binder_bar_on_collection_page(self):
+        self.own(self.rock, location="Box")
+        self.assertContains(self.client.get(reverse("collection:list"), {"location": "Box"}), "Make a deck from this binder")
+        self.make()
+        self.assertContains(self.client.get(reverse("collection:list"), {"location": "Box"}), "Update deck from binder")
+
+    def test_empty_or_unknown_binder(self):
+        self.assertRedirects(self.make("Nowhere"), reverse("collection:list"))
+        self.assertFalse(Deck.objects.exists())
+
+    def test_pick_commander(self):
+        deck = self.deck("Alpha", self.legend, self.rock)
+        view = self.client.get(reverse("decks:view", args=[deck.pk]))
+        self.assertContains(view, "Who's the commander?")
+        slot = deck.slots.get(card=self.legend)
+        self.client.post(reverse("decks:set_commander", args=[deck.pk]), {"slot": slot.pk})
+        self.assertEqual(deck.slots.get(card=self.legend).board, DeckSlot.Board.COMMANDER)
+        self.assertNotContains(self.client.get(reverse("decks:view", args=[deck.pk])), "Who's the commander?")
+        other = self.deck("Theirs", self.legend, user=self.other)
+        response = self.client.post(reverse("decks:set_commander", args=[other.pk]), {"slot": other.slots.get().pk})
+        self.assertEqual(response.status_code, 404)
+
 class CollectionPageTests(DeckTestBase):
     def test_list_filters_and_totals(self):
         self.own(self.rock, qty=2, location="Box")
