@@ -1,5 +1,7 @@
 """Collection screens: browse and edit owned cards, add copies, and import CSVs."""
 
+from decimal import Decimal
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Case, DecimalField, ExpressionWrapper, F, Sum, When
@@ -7,7 +9,7 @@ from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from cards.models import Card
+from cards.models import Card, Printing
 
 from . import importing
 from .forms import AddCopyForm, OwnedCopyForm, UploadForm
@@ -47,6 +49,38 @@ def owned_copies(owner):
         )
     )
 
+BINDER_COLORS = ["var(--U)", "var(--R)", "var(--G)", "var(--gold)", "var(--B)", "var(--W)", "var(--C)"]
+
+
+def binder_summary(owner):
+    """One entry per binder (location): copies, value, the most valuable printing for its art, and a ring color."""
+    rows = {}
+    for location, quantity, value, printing_id, price in owned_copies(owner).values_list(
+        "location", "quantity", "value", "printing_id", "unit_price"
+    ):
+        b = rows.setdefault(location, {"name": location, "cards": 0, "value": Decimal(0), "top": None, "top_price": Decimal(-1)})
+        b["cards"] += quantity
+        b["value"] += value or 0
+        if price is not None and price > b["top_price"]:
+            b["top"], b["top_price"] = printing_id, price
+    binders = sorted(rows.values(), key=lambda b: (-b["value"], -b["cards"]))
+    printings = Printing.objects.in_bulk([b["top"] for b in binders if b["top"]])
+    total_value = sum(b["value"] for b in binders)
+    total_cards = sum(b["cards"] for b in binders)
+    stops, start = [], 0.0
+    for i, b in enumerate(binders):
+        b["color"] = BINDER_COLORS[i % len(BINDER_COLORS)]
+        b["printing"] = printings.get(b["top"])
+        share = float(b["value"] / total_value) if total_value else (b["cards"] / total_cards if total_cards else 0)
+        end = start + share * 360
+        stops.append(f"{b['color']} {start:.1f}deg {max(start, end - 1.5):.1f}deg, transparent {max(start, end - 1.5):.1f}deg {end:.1f}deg")
+        start = end
+    ring = f"conic-gradient({', '.join(stops)})" if stops and len(binders) > 1 else (binders[0]["color"] if binders else "var(--bg2)")
+    return binders, ring
+
+
+FILTER_PARAMS = ("q", "type", "colors", "location", "set", "condition", "foil", "spare")
+
 
 def collection_list(request):
     owner = request.user
@@ -82,11 +116,17 @@ def collection_list(request):
     page = Paginator(qs, PAGE_SIZE).get_page(params.get("page"))
     query = params.copy()
     query.pop("page", None)
+    filtered = any(params.get(k) for k in FILTER_PARAMS)
+    binders, ring = binder_summary(owner) if not filtered else ([], "")
     return render(
         request,
         "collection/list.html",
         {
             "page": page,
+            "view": "grid" if params.get("view") == "grid" else "list",
+            "filtered": filtered,
+            "binders": binders,
+            "ring": ring,
             "totals": totals,
             "filtered_count": page.paginator.count,
             "locations": OwnedCopy.objects.filter(owner=owner).order_by("location").values_list("location", flat=True).distinct(),

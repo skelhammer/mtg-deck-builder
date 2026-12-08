@@ -99,6 +99,8 @@ class PageTests(LoadedTestCase):
     def test_detail_page(self):
         card = Card.objects.get(name="Day Side // Night Side")
         response = self.client.get(reverse("cards:detail", args=[card.pk]))
+        self.assertContains(response, 'class="arthero')  # the art banner
+        self.assertContains(response, 'class="version"')  # one row per printing
         self.assertContains(response, "Day text.")
         self.assertContains(response, "Night text.")  # each face gets its own section
         self.assertContains(response, "/normal/1.jpg")  # and the back face its picture

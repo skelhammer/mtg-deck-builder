@@ -184,6 +184,22 @@ class CollectionPageTests(DeckTestBase):
         response = self.client.get(reverse("collection:list"), {"spare": "1"})
         self.assertNotContains(response, "Test Rock</a>")
 
+    def test_binders_and_picture_view(self):
+        self.own(self.rock, qty=2, location="Box")
+        self.own(self.bolt, qty=1, finish="foil", location="Binder")
+        response = self.client.get(reverse("collection:list"))
+        binders = response.context["binders"]
+        self.assertEqual([b["name"] for b in binders], ["Binder", "Box"])  # most valuable first
+        self.assertEqual([b["cards"] for b in binders], [1, 2])
+        self.assertContains(response, 'class="binder"', count=2)
+        self.assertContains(response, "conic-gradient(")
+        filtered = self.client.get(reverse("collection:list"), {"location": "Box"})
+        self.assertEqual(filtered.context["binders"], [])  # a filtered view drops the binder tiles
+        self.assertContains(filtered, "All binders")
+        grid = self.client.get(reverse("collection:list"), {"view": "grid"})
+        self.assertContains(grid, 'class="cardgrid"')
+        self.assertContains(grid, 'class="pprice foil"')
+
     def test_other_users_copies_are_hidden(self):
         theirs = self.own(self.rock, user=self.other)
         self.assertNotContains(self.client.get(reverse("collection:list")), "Test Rock</a>")

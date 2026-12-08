@@ -92,6 +92,12 @@
   }
   bindCards(document);
 
+  /* ---- filter boxes over a list (e.g. a card's printings) ---- */
+  $$("input[data-filter]").forEach(input => input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    $$(input.dataset.filter).forEach(el => el.classList.toggle("findoff", !!q && !(el.dataset.find || "").includes(q)));
+  }));
+
   /* ---- deck view ---- */
   const deck = $("#deckView");
   if (deck) {
@@ -122,6 +128,36 @@
       const src = $(b.dataset.copy);
       navigator.clipboard.writeText(src.textContent).then(() => toast("Deck list copied"), () => toast("Couldn't copy: select the text instead"));
     }));
+
+    /* Sample hand: shuffle the main deck (no commander, no sideboard), draw 7, London mulligan, draw. */
+    const handOut = $("[data-hand-out]", deck), handInfo = $("[data-hand-info]", deck);
+    if (handOut) {
+      const pool = $$(".pgroups.each .pgroup", deck)
+        .filter(g => !["Commander", "Sideboard"].includes(g.dataset.group))
+        .flatMap(g => $$(".pcard", g));
+      let library = [], hand = [], mulligans = 0;
+      const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+      const render = () => {
+        handOut.innerHTML = "";
+        hand.forEach(t => {
+          const c = t.cloneNode(true);
+          c.classList.remove("hl", "findoff");
+          $$("img", c).forEach(i => i.removeAttribute("loading"));
+          handOut.appendChild(c);
+        });
+        bindCards(handOut);
+        const lands = hand.filter(t => t.dataset.mv === "land").length;
+        handInfo.textContent = `${hand.length} in hand · ${lands} land${lands === 1 ? "" : "s"} · ${library.length} left in library` +
+          (mulligans ? ` · mulligan ${mulligans}: put ${mulligans} on the bottom` : "");
+      };
+      const deal = () => { library = shuffle(pool.slice()); hand = library.splice(0, 7); render(); };
+      $$("[data-hand]", deck).forEach(b => b.addEventListener("click", () => {
+        if (b.dataset.hand === "new") { mulligans = 0; deal(); }
+        else if (b.dataset.hand === "mulligan") { mulligans = Math.min(mulligans + 1, 6); deal(); }
+        else if (library.length) { hand.push(library.shift()); render(); }
+      }));
+      $$('[data-view="hand"]', deck).forEach(b => b.addEventListener("click", () => { if (!hand.length && pool.length) deal(); }));
+    }
 
     /* Highlight from the charts: hovering a curve bar, a color or a rarity lights up its cards; a click keeps it lit. */
     let pinned = null;

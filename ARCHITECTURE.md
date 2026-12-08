@@ -179,6 +179,14 @@ All local and rule-based, from synced data; only Commander Spellbook needs the n
 
 Server-rendered Django templates with one stylesheet (`static/css/app.css`, dark by default with a light theme) and one small script (`static/js/app.js`) that only adds to pages that already work without it: the theme switch, a card picture on hover, a card details pop-up (`/cards/<id>/panel/`, a fragment of the card page), the deck display modes, chart highlighting and find-in-deck. Card pictures, including the art crops on deck tiles, come through the local image cache.
 
+Other screens:
+
+- **Collection:** a ring shows the collection's value split by binder (the ManaBox location), with one tile per binder showing its most valuable card's art. It has a list view and a pictures view showing price and quantity.
+- **Card page:** an art banner, then one row per printing, each with its picture, its normal and foil price, and how many you own, with a filter by set.
+- **Search results:** each card shows its cheapest price and how many you own.
+- **Deck page:** a sample hand: draw 7, mulligan, or draw a card.
+- **Phones:** the main tabs sit in a bar at the bottom of the screen.
+
 ## Phases
 
 Each phase is usable on its own.

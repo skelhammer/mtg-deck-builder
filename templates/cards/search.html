@@ -70,7 +70,9 @@
       {% card_img card.default_printing "normal" as src %}
       {% if src %}<img src="{{ src }}" alt="{{ card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ card.name }}</span>{% endif %}
     </a>
-    <span class="cap">{{ card.cheapest|usd }}{% if card.is_game_changer %} · <span class="badge gc">GC</span>{% endif %}</span>
+    {% if card.cheapest is not None %}<span class="pprice">{{ card.cheapest|usd }}</span>{% endif %}
+    {% with n=owned|get_item:card.pk %}{% if n %}<b class="pown" title="You own {{ n }}">{{ n }}</b>{% endif %}{% endwith %}
+    <span class="cap">{{ card.name }}{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}</span>
   </li>
   {% endfor %}
 </ul>

@@ -4,20 +4,40 @@
 {% block content %}
 <div class="pagehead">
   <h1>Collection</h1>
-  <div class="actions"><a class="btn" href="{% url 'collection:import' %}">Import CSV</a></div>
+  <div class="actions"><a class="btn" href="{% url 'collection:warnings' %}">Short cards</a><a class="btn primary" href="{% url 'collection:import' %}">Import from ManaBox</a></div>
 </div>
-<div class="stats">
-  <div class="stat"><span class="num">{{ totals.copies|default:0 }}</span><span class="lbl">cards</span></div>
-  <div class="stat"><span class="num">{{ totals.unique }}</span><span class="lbl">unique</span></div>
-  <div class="stat"><span class="num">{{ totals.value|usd }}</span><span class="lbl">retail value{% if last_sync_at %}, {{ last_sync_at|date:"M j" }}{% endif %}</span></div>
-</div>
+
+{% if totals.copies %}
+{% if not filtered %}
+<section class="collhead">
+  <div class="ring" style="background:{{ ring }}" role="img" aria-label="Collection value by binder">
+    <div class="ring-in">
+      <b>{{ totals.value|usd }}</b>
+      <span>{{ totals.copies }} cards · {{ totals.unique }} unique</span>
+      {% if last_sync_at %}<small>prices {{ last_sync_at|date:"M j" }}</small>{% endif %}
+    </div>
+  </div>
+  <div class="binders">
+    {% for b in binders %}
+    <a class="binder" href="?location={{ b.name|default:'-'|urlencode }}" style="--bc:{{ b.color }}">
+      {% if b.printing and b.printing.images %}{% card_img b.printing "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy">{% endif %}
+      <span class="bname"><b>{{ b.name|default:"No binder" }}</b><small>{{ b.cards }} card{{ b.cards|pluralize }}</small></span>
+      <span class="bval">{{ b.value|usd }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="crumbs"><a href="{% url 'collection:list' %}">‹ All binders</a>{% if params.location %} · {% if params.location == "-" %}No binder{% else %}{{ params.location }}{% endif %}{% endif %}</p>
+{% endif %}
+{% endif %}
 
 <form method="get" class="searchform" role="search">
   <div class="row main">
     <input type="search" name="q" value="{{ params.q }}" placeholder="Filter by name" aria-label="Card name">
     <button class="btn primary" type="submit">Filter</button>
   </div>
-  <details class="filters" {% if params.type or params.colors or params.location or params.set or params.condition or params.foil or params.spare %}open{% endif %}>
+  <details class="filters" {% if params.type or params.colors or params.set or params.condition or params.foil or params.spare %}open{% endif %}>
     <summary>More filters</summary>
     <div class="grid-fields">
       <label>Type<input type="text" name="type" value="{{ params.type }}" placeholder="e.g. creature"></label>
@@ -42,10 +62,31 @@
       <label>Sort by<select name="sort">{% for v, l in sorts %}<option value="{{ v }}" {% if params.sort == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
     </div>
   </details>
+  <input type="hidden" name="view" value="{{ view }}">
 </form>
 
 {% if page.paginator.count %}
-<p class="muted small">{{ filtered_count }} row{{ filtered_count|pluralize }}</p>
+<div class="results-head">
+  <span>{{ filtered_count }} row{{ filtered_count|pluralize }}</span>
+  <span class="toggle">
+    <a href="?{{ query }}&view=list" {% if view == "list" %}aria-current="true"{% endif %}>List</a>
+    <a href="?{{ query }}&view=grid" {% if view == "grid" %}aria-current="true"{% endif %}>Pictures</a>
+  </span>
+</div>
+{% if view == "grid" %}
+<ul class="cardgrid">
+  {% for c in page %}{% url 'cards:detail' c.printing.card_id as detail_url %}
+  <li>
+    <a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" title="{{ c.printing.card.name }}">
+      {% if c.printing.images %}{% card_img c.printing "normal" 0 as src %}<img src="{{ src }}" alt="{{ c.printing.card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ c.printing.card.name }}</span>{% endif %}
+    </a>
+    {% if c.quantity > 1 %}<b class="pqty">×{{ c.quantity }}</b>{% endif %}
+    {% if c.unit_price is not None %}<span class="pprice{% if c.finish != 'nonfoil' %} foil{% endif %}">{% if c.finish != "nonfoil" %}F {% endif %}{{ c.unit_price|usd }}</span>{% endif %}
+    <span class="cap"><a href="{% url 'collection:copy_edit' c.pk %}?next={{ request.get_full_path|urlencode }}">{{ c.printing.set_code|upper }} #{{ c.printing.collector_number }} · {{ c.condition }}</a>{% if c.location %} · {{ c.location }}{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
 <div class="tablewrap">
 <table class="cardlist">
   <thead><tr><th>Card</th><th class="num">Qty</th><th>Set</th><th class="hide-sm">Condition</th><th class="hide-sm">Binder</th><th class="num">Each</th><th class="num hide-sm">Total</th></tr></thead>
@@ -64,6 +105,7 @@
   </tbody>
 </table>
 </div>
+{% endif %}
 {% include "partials/pager.html" %}
 {% elif totals.copies %}
 <p class="muted">No cards match those filters.</p>

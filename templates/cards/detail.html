@@ -2,7 +2,15 @@
 {% load mtg %}
 {% block title %}{{ card.name }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{% url 'cards:search' %}">Cards</a> ›</p>
+<p class="crumbs"><a href="{% url 'cards:search' %}">‹ Cards</a></p>
+<header class="arthero t-{{ tint }}">
+  {% if printing.images %}{% card_img printing "art_crop" 0 as art %}<img src="{{ art }}" alt="" class="arthero-img">{% endif %}
+  <div class="arthero-text">
+    <div><h1>{{ card.name }}</h1><p>{{ card.type_line }}</p></div>
+    <div class="arthero-side"><span class="cost">{{ card.mana_cost|mana }}</span>{% if card.power or card.toughness %}<b>{{ card.power }}/{{ card.toughness }}</b>{% elif card.loyalty %}<b>◈ {{ card.loyalty }}</b>{% endif %}</div>
+  </div>
+</header>
+
 <div class="carddetail">{% include "cards/_panel.html" with heading=True %}</div>
 
 <div class="twocol">
@@ -35,24 +43,17 @@
 </div>
 
 <section>
-  <h2>Printings and prices</h2>
-  <p class="muted small">Retail prices from Scryfall{% if printing.prices_as_of %}, as of {{ printing.prices_as_of|date:"M j, Y" }}{% endif %}. Cash (buylist) prices come in a later phase.</p>
-  <div class="tablewrap">
-  <table class="printings">
-    <thead><tr><th>Set</th><th>#</th><th class="hide-sm">Rarity</th><th class="hide-sm">Released</th><th class="num">Price</th><th class="num">Foil</th></tr></thead>
-    <tbody>
+  <div class="results-head"><h2 style="margin:0">Printings and prices</h2><span class="note">{{ printings|length }} printing{{ printings|length|pluralize }} · retail prices from Scryfall{% if printing.prices_as_of %}, {{ printing.prices_as_of|date:"M j, Y" }}{% endif %}</span></div>
+  <input type="search" class="vfilter" placeholder="Filter sets" aria-label="Filter printings by set" data-filter=".version">
+  <ul class="versions">
     {% for p in printings %}
-      <tr>
-        <td><a href="{% card_img p 'large' 0 %}" target="_blank" rel="noopener">{{ p.set_name }}</a> <span class="muted">{{ p.set_code|upper }}</span></td>
-        <td>{{ p.collector_number }}</td>
-        <td class="hide-sm">{{ p.get_rarity_display }}</td>
-        <td class="hide-sm">{{ p.released_at|date:"Y-m-d" }}</td>
-        <td class="num">{{ p.price_retail|usd }}</td>
-        <td class="num">{% if p.price_retail_foil is not None %}{{ p.price_retail_foil|usd }}{% elif p.price_retail_etched is not None %}{{ p.price_retail_etched|usd }} <span class="muted">etched</span>{% else %}—{% endif %}</td>
-      </tr>
+    <li class="version" data-find="{{ p.set_name|lower }} {{ p.set_code }}">
+      <a class="vthumb" href="{% card_img p 'large' 0 %}" target="_blank" rel="noopener" title="Open a large picture">{% if p.images %}<img src="{% card_img p 'small' 0 %}" alt="{{ p.set_name }}" loading="lazy" width="146" height="204">{% endif %}<span>#{{ p.collector_number }}</span></a>
+      <div class="vset"><b>{{ p.set_name }}</b> <span class="muted">{{ p.set_code|upper }}</span><small><span class="rar {{ p.rarity }}"></span>{{ p.get_rarity_display }}{% if p.released_at %} · {{ p.released_at|date:"Y" }}{% endif %}{% with n=owned_by_printing|get_item:p.pk %}{% if n %} · <span class="badge own">you own {{ n }}</span>{% endif %}{% endwith %}</small></div>
+      <div class="vprice"><span>Normal</span><b>{{ p.price_retail|usd }}</b></div>
+      <div class="vprice foil"><span>{% if p.price_retail_foil is None and p.price_retail_etched is not None %}Etched{% else %}Foil{% endif %}</span><b>{% if p.price_retail_foil is not None %}{{ p.price_retail_foil|usd }}{% else %}{{ p.price_retail_etched|usd }}{% endif %}</b></div>
+    </li>
     {% endfor %}
-    </tbody>
-  </table>
-  </div>
+  </ul>
 </section>
 {% endblock %}

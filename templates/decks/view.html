@@ -55,6 +55,7 @@
     <div class="dvbar">
       <div class="seg" role="group" aria-label="Deck view">
         <button type="button" data-view="cards" aria-pressed="true">Cards</button>
+        <button type="button" data-view="hand">Sample hand</button>
         <button type="button" data-view="text">Text</button>
         {% if deck.notes %}<button type="button" data-view="notes">Notes</button>{% endif %}
       </div>
@@ -106,7 +107,7 @@
 
           <div class="pgroups each">
             {% for group, slots in groups.items %}
-            <section class="pgroup">
+            <section class="pgroup" data-group="{{ group }}">
               <h2><span>{{ group }}</span><span>{{ counts|get_item:group }}</span></h2>
               <div class="prow">{% for slot in slots %}{% for _ in slot.copies %}{% include "decks/_tile.html" with stacked=False %}{% endfor %}{% endfor %}</div>
             </section>
@@ -125,6 +126,15 @@
       </div>
     </div>
 
+    <div data-pane="hand" hidden>
+      <div class="row handbar">
+        <button class="btn primary" type="button" data-hand="new">New hand</button>
+        <button class="btn" type="button" data-hand="mulligan">Mulligan</button>
+        <button class="btn" type="button" data-hand="draw">Draw a card</button>
+        <span class="note" data-hand-info></span>
+      </div>
+      <div class="prow handrow" data-hand-out></div>
+    </div>
     <div data-pane="text" hidden>
       <p class="note">Paste this into Moxfield, Archidekt or this app's <a href="{% url 'decks:paste' %}">paste screen</a>.</p>
       <pre class="pre" id="deckText">{{ text }}</pre>

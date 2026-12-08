@@ -33,10 +33,15 @@ def home(request):
 
 def search(request):
     form = CardSearchForm(request.GET or None)
-    page = None
+    page, owned = None, {}
     if form.is_bound and form.is_valid() and form.has_criteria():
         paginator = Paginator(search_cards(form.cleaned_data), PAGE_SIZE)
         page = paginator.get_page(request.GET.get("page"))
+        owned = dict(
+            OwnedCopy.objects.filter(owner=request.user, printing__card__in=[c.pk for c in page])
+            .values_list("printing__card")
+            .annotate(n=Sum("quantity"))
+        )
     query = request.GET.copy()
     query.pop("page", None)
     return render(
@@ -45,6 +50,7 @@ def search(request):
         {
             "form": form,
             "page": page,
+            "owned": owned,
             "query": query.urlencode(),
             "view": "list" if request.GET.get("view") == "list" else "grid",
             "tag_options": popular_tags(),
@@ -73,6 +79,13 @@ def card_faces(card, printing):
     return faces
 
 
+def _owned_by_printing(owned):
+    counts = {}
+    for o in owned:
+        counts[o.printing_id] = counts.get(o.printing_id, 0) + o.quantity
+    return counts
+
+
 def card_context(request, card):
     printings = list(card.printings.order_by("-released_at", "set_code"))
     printing = card.default_printing or (printings[0] if printings else None)
@@ -91,6 +104,7 @@ def card_context(request, card):
         "image_count": printing.face_count if printing else 0,
         "owned": owned,
         "owned_total": sum(o.quantity for o in owned),
+        "owned_by_printing": _owned_by_printing(owned),
         "formats": [(profile, card.legality(profile.legality_key)) for profile in FormatProfile.objects.all()],
         "tags": OracleTag.objects.filter(cardtag__card=card).order_by("slug"),
         "decks": card.deck_slots.filter(deck__owner=request.user).select_related("deck"),

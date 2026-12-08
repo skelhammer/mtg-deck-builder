@@ -6,7 +6,7 @@
     {% else %}<div class="noimg">{{ card.name }}</div>{% endif %}
   </div>
   <div class="mbody">
-    <div class="mhead">{% if heading %}<h1>{{ card.name }}</h1>{% else %}<h3>{{ card.name }}</h3>{% endif %}{% if faces|length == 1 %}<span class="cost">{{ card.mana_cost|mana }}</span>{% endif %}</div>
+    {% if not heading %}<div class="mhead"><h3>{{ card.name }}</h3>{% if faces|length == 1 %}<span class="cost">{{ card.mana_cost|mana }}</span>{% endif %}</div>{% endif %}
     <div class="mtags">
       {% if printing %}<span class="rbadge {{ printing.rarity }}">{{ printing.get_rarity_display }}</span>
       <span class="chip" title="{{ printing.set_name }}">{{ printing.set_code|upper }}{% if printing.released_at %} · {{ printing.released_at|date:"Y" }}{% endif %}</span>{% endif %}
