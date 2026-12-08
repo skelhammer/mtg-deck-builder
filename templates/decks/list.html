@@ -5,7 +5,7 @@
 {% block content %}
 <div class="pagehead">
   <h1>Decks</h1>
-  <div class="actions"><a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a></div>
+  <div class="actions"><a class="btn" href="{% url 'cards:banned' %}">Ban list</a> <a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a></div>
 </div>
 {% if short %}
 <p class="notice warn">{{ short|length }} card{{ short|length|pluralize }} {{ short|length|pluralize:"is,are" }} used in more decks than you own. <a href="{% url 'collection:warnings' %}">See which</a></p>
@@ -24,7 +24,7 @@
       <span class="body">
         <strong><span>{{ r.deck.name }}</span><span class="pips">{% for c in r.identity %}{{ c|pip }}{% endfor %}</span></strong>
         <span class="muted small">{% for c in r.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}No commander set{% endfor %}</span>
-        <span class="small">{{ r.deck.cards|default:0 }} cards{% if r.deck.target_bracket %} · Bracket {{ r.deck.target_bracket }}{% endif %}{% if r.warnings %} · <span class="warn">{{ r.warnings }} short</span>{% endif %}{% if r.deck.source_binder %} · <span class="muted">from {{ r.deck.source_binder }}</span>{% endif %}</span>
+        <span class="small">{{ r.deck.cards|default:0 }} cards · {% if r.check.legal %}<span class="ok">legal</span>{% else %}<span class="bad" title="{% for p in r.check.problems %}{% if p.level == 'bad' %}{{ p.text }}. {% endif %}{% endfor %}">not legal yet</span>{% endif %}{% if r.deck.target_bracket %} · Bracket {{ r.deck.target_bracket }}{% elif r.check.bracket %} · <span class="muted">looks like bracket {{ r.check.bracket.label }}</span>{% endif %}{% if r.warnings %} · <span class="warn">{{ r.warnings }} short</span>{% endif %}{% if r.deck.source_binder %} · <span class="muted">from {{ r.deck.source_binder }}</span>{% endif %}</span>
       </span>
     </a>
   </li>

@@ -124,9 +124,9 @@ Condition, Language, Proxy, Purchase price currency, Added
 
 Headers are matched by aliases (`Card name`, `Card number`, `Count`...), delimiters are sniffed (comma, semicolon, tab), text is read as UTF-8 or Windows-1252, and condition / finish / language values are normalized from several spellings, so CSVs from other tools work too. Pasted decklists accept `1 Sol Ring`, `1x Sol Ring`, `1 Sol Ring (CMR) 472 *F*`, `SB:` prefixes and `Commander` / `Deck` / `Sideboard` headings.
 
-## Legality (phase 3)
+## Legality (phase 3, done)
 
-Every deck is checked on import and on every edit, from its format profile and synced legality data.
+Every deck is checked whenever it is shown, from its format profile and synced legality data (`collection/rules.py`). The deck page lists each problem; hovering one lights up its cards. The deck list marks each deck legal or not, and the edit screen shows the same check.
 
 | Check | Commander | Standard |
 | --- | --- | --- |
@@ -136,7 +136,9 @@ Every deck is checked on import and on every edit, from its format profile and s
 | Legality | `legalities.commander` | `legalities.standard` |
 | Color identity | Every card within the commanders' combined identity | Not checked |
 
-Flags on a deck: **banned**, **outside color identity**, **over the copy limit**, and **Game Changer count** against the deck's target bracket. The defaults are 0 Game Changers in brackets 1–2, up to 3 in bracket 3 and no limit in 4–5; they are settings, so they can follow changes to the [bracket rules](https://magic.wizards.com/en/content/commander-format). A per-deck **house-rule override** keeps a banned card for games by agreement while still showing it as not legal elsewhere.
+Flags on a deck: **banned**, **outside color identity**, **over the copy limit**, and **Game Changer count** against the deck's target bracket. The defaults are 0 Game Changers in brackets 1–2, up to 3 in bracket 3 and no limit in 4–5; they are settings, so they can follow changes to the [bracket rules](https://magic.wizards.com/en/content/commander-format). A per-card **house-rule override** (a checkbox on the edit screen, shown only for cards that aren't legal) keeps a banned card for games by agreement while still showing it as not legal elsewhere.
+
+Also checked: the commander can be one (a legendary creature, or its text says so), and two commanders must pair (partner, partner with each other, the same partner group, friends forever, choose a Background, a Doctor's companion). Cards whose text allows any number, or up to N copies, get that limit. The bracket estimate uses the Game Changer count and flags mass land denial and extra turns from oracle tags; two-card combos wait for phase 5. The **Ban list** page (from Cards or Decks) shows a format's banned cards and Commander's Game Changers, which you own, and which of your decks hold them.
 
 ## Pricing and selling (phase 4)
 
@@ -149,6 +151,8 @@ Flags on a deck: **banned**, **outside color identity**, **over the copy limit**
 ## Analysis and suggestions (phases 5–6)
 
 All local and rule-based, from synced data; only Commander Spellbook needs the network.
+
+**Deck jobs (done):** the deck page counts lands, ramp, card draw, removal, board wipes, protection and tutors from Scryfall's oracle tags, including every tag below them in the tag tree (`collection/roles.py`), against a usual range for 100-card decks (`COMMANDER_DECK_TARGETS` in settings), plus a count per card type. Each count lights up its cards.
 
 **Deck stats:** mana curve and average mana value; land count and color sources against color requirements; counts of ramp, card draw, targeted removal and board wipes from tags; combos present and one card away; estimated bracket from the Game Changer count plus Commander Spellbook's estimate.
 
@@ -197,7 +201,7 @@ Each phase is usable on its own.
 
 1. **Foundation** (done): project, data model, Scryfall sync, card search, card pages, image cache, login.
 2. **Collection and decks** (done): importers, collection and deck screens, ownership warnings, proxy flag, `serve` for phone access.
-3. **Legality:** format checks, Game Changer count, house-rule override, bracket settings.
+3. **Legality** (done): format checks, Game Changer count, house-rule override, bracket settings, ban list.
 4. **Pricing and selling:** MTGJSON cash prices, condition discounts, sell / hunt / buy lists, CSV export.
 5. **Analysis:** deck stats, tag themes, Commander Spellbook combos and bracket estimate.
 6. **Suggestions:** budget- and bracket-aware upgrades with proposed cuts; keep list.

@@ -27,7 +27,8 @@
         <div class="note">
           {{ deck.format.name }} · {{ total }}{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards
           {% if identity %}· <span class="pips">{% for c in identity %}{{ c|pip }}{% endfor %}</span>{% endif %}
-          {% if deck.target_bracket %}· Bracket {{ deck.target_bracket }}{% endif %}
+          · {% if check.legal %}<span class="ok">legal</span>{% else %}<a class="bad" href="#rules">not legal yet</a>{% endif %}
+          {% if check.bracket %}· {% if deck.target_bracket %}Bracket {{ deck.target_bracket }}{% if check.bracket.label != deck.target_bracket|stringformat:"d" %} <span class="muted">(cards look like {{ check.bracket.label }})</span>{% endif %}{% else %}<span title="{{ check.bracket.reasons|join:', '|default:'No Game Changers or mass land denial' }}">looks like bracket {{ check.bracket.label }}</span>{% endif %}{% endif %}
           ·
           {% if missing_count or short %}
             {% if missing_count %}<span class="bad">{{ missing_count }} not owned</span>{% endif %}{% if missing_count and short %} · {% endif %}{% if short %}<span class="warn">{{ short|length }} short</span>{% endif %}
@@ -42,6 +43,8 @@
         <button class="btn primary" type="button" data-copy="#deckText"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy list</button>
       </div>
     </div>
+
+    {% include "decks/_rules.html" with hover=True %}
 
     {% if short %}
     <details class="notice warn shortlist">
@@ -95,11 +98,17 @@
                 <div class="note">{% for s in charts.shares %}<div data-hl="c:{{ s.color }}" title="Cards with {{ s.color }} in their cost">{{ s.color|pip }} {{ s.percent }}%</div>{% empty %}colorless{% endfor %}</div>
               </div>
             </div>
+            <div class="jobs"><span class="lbl">What the cards do{% if targets %} <small>· usual range</small>{% endif %}</span>
+              {% for j in jobs %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" tabindex="0" title="{{ j.count }} {{ j.label|lower }}{% if j.low is not None %}; most decks run {{ j.low }}–{{ j.high }}{% endif %}"><span>{{ j.label }}</span><b>{{ j.count }}</b>{% if j.low is not None %}<small>{{ j.low }}–{{ j.high }}</small>{% endif %}<i style="--w:{{ j.width }}%"></i></div>{% endfor %}
+            </div>
+            <div><span class="lbl">Types</span>
+              <div class="tlegend">{% for t in types %}<span data-hl="t:{{ t.type }}" tabindex="0">{{ t.type }} <b>{{ t.count }}</b></span>{% endfor %}{% if check.game_changers %}<span data-hl="gc" tabindex="0" title="{{ check.game_changers|join:', ' }}">Game Changers <b>{{ check.game_changers|length }}</b></span>{% endif %}</div>
+            </div>
             <div><span class="lbl">Rarity</span>
               <div class="rlegend">{% for r in rarities %}<span data-hl="r:{{ r }}" title="Highlight {{ r }} cards"><span class="rar {{ r }}"></span>{{ r }}</span>{% endfor %}</div>
             </div>
           </div>
-          <p class="hint">Hover or tap a bar, color or rarity to light up its cards. Tap a card for details.</p>
+          <p class="hint">Hover or tap a bar, color, job, type or rarity to light up its cards. Tap a card for details. Jobs come from Scryfall's card tags.</p>
         </aside>
 
         <div class="dvmain">
@@ -108,11 +117,11 @@
             <section class="tgroup">
               <h2><span>{{ group }}</span><span>{{ counts|get_item:group }}</span></h2>
               {% for slot in slots %}{% url 'cards:detail' slot.card_id as detail_url %}
-              <a class="crow st-{{ slot.state.status }}" href="{{ detail_url }}" data-card data-panel="{{ detail_url }}panel/"{% if slot.printing.images %} data-img="{% card_img slot.printing 'normal' 0 %}"{% endif %} data-name="{{ slot.card.name }}" data-mv="{{ slot.mv_key }}" data-c="{{ slot.color_key }}" data-r="{{ slot.rarity }}" data-find="{{ slot.card.name|lower }} {{ slot.card.type_line|lower }}">
+              <a class="crow st-{{ slot.state.status }}" href="{{ detail_url }}" data-card data-panel="{{ detail_url }}panel/"{% if slot.printing.images %} data-img="{% card_img slot.printing 'normal' 0 %}"{% endif %} data-name="{{ slot.card.name }}" data-mv="{{ slot.mv_key }}" data-c="{{ slot.color_key }}" data-r="{{ slot.rarity }}" data-t="{{ slot.ptype }}" data-roles="{{ slot.roles }}" data-p="{{ slot.problems }}"{% if slot.card.is_game_changer %} data-gc="1"{% endif %} data-find="{{ slot.card.name|lower }} {{ slot.card.type_line|lower }}">
                 <span class="q">{{ slot.quantity }}</span>
                 <span class="rar {{ slot.rarity }}" title="{{ slot.rarity|default:'unknown rarity' }}"></span>
                 <span class="nm" title="{{ slot.card.type_line }}">{{ slot.card.name }}</span>
-                {% include "decks/_status.html" %}
+                {% include "decks/_status.html" %}{% if slot.card.is_game_changer %}<span class="badge gc" title="Game Changer: counts toward the deck's bracket">GC</span>{% endif %}{% if slot.allowed %}<span class="badge" title="Not legal, but your group allows it">house rule</span>{% elif slot.illegal %}<span class="badge miss" title="See the rules check above">rules</span>{% endif %}
                 <span class="cost">{{ slot.card.mana_cost|mana }}</span>
               </a>
               {% endfor %}

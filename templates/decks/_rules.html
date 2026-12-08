@@ -1,0 +1,10 @@
+{% if check.problems or check.allowed %}
+<section id="rules" class="notice rules {% if check.legal %}warn{% else %}bad{% endif %}" aria-label="Rules check">
+  <p class="rh">{% if check.legal %}<b>Legal in {{ deck.format.name }}</b>{% if check.issues %}, with notes for its bracket{% endif %}{% else %}<b>Not legal in {{ deck.format.name }} yet</b>{% endif %}{% if hover %} <span class="note">Hover or tap a line to light up its cards.</span>{% endif %}</p>
+  <ul class="rlist">
+    {% for p in check.problems %}<li class="lvl-{{ p.level }}"{% if hover and p.cards %} data-hl="{{ p.hl }}" tabindex="0"{% endif %}><b>{{ p.text }}</b>{% if p.cards %}<span>{{ p.cards|join:", " }}</span>{% endif %}</li>{% endfor %}
+    {% if check.allowed %}<li class="lvl-info"><b>Allowed by your group's house rule</b><span>{{ check.allowed|join:", " }}</span></li>{% endif %}
+  </ul>
+  <p class="note"><a href="{% url 'cards:banned' %}?format={{ deck.format.slug }}">{{ deck.format.name }} ban list</a>{% if deck.format.has_commander %} · <a href="{% url 'cards:banned' %}?format={{ deck.format.slug }}&show=gc">Game Changers</a>{% endif %}</p>
+</section>
+{% endif %}

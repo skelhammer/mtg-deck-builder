@@ -3,6 +3,7 @@
 import re
 from collections import OrderedDict
 
+from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, Sum
@@ -11,7 +12,8 @@ from django.views.decorators.http import require_POST
 
 from cards.models import COLORS
 
-from . import decklist, importing, ownership
+from . import decklist, importing, ownership, rules
+from .roles import ROLES, card_roles
 from .forms import AddSlotForm, DeckForm, PasteDeckForm, SlotForm
 from .models import Deck, DeckSlot, Finish, FormatProfile, OwnedCopy
 
@@ -165,8 +167,10 @@ def deck_list(request):
     for d in decks:
         commanders = [s.card for s in d.slots.all() if s.board == DeckSlot.Board.COMMANDER]
         colors = set().union(*(c.color_identity for c in commanders)) if commanders else set()
+        check = rules.check_deck(d, list(d.slots.all()))
         rows.append(
             {
+                "check": check,
                 "deck": d,
                 "commanders": commanders,
                 "identity": [c for c in COLORS if c in colors],
@@ -225,6 +229,48 @@ def commander_choices(deck, groups):
     return [s for slots in groups.values() for s in slots if s.board == DeckSlot.Board.MAIN and s.card.can_be_commander]
 
 
+def deck_check(deck, groups):
+    """Rule problems, the bracket, and the deck's jobs (ramp, draw...) and types, tagging each slot for highlighting."""
+    slots = [s for group in groups.values() for s in group]
+    check = rules.check_deck(deck, slots)
+    roles = card_roles({s.card for s in slots})
+    for i, problem in enumerate(check.problems):
+        problem.hl = f"p:{i}"
+    by_name, illegal = {}, set()
+    for i, problem in enumerate(check.problems):
+        for entry in problem.cards:
+            by_name.setdefault(entry.split(" ×")[0], []).append(str(i))
+            if problem.level == "bad":
+                illegal.add(entry.split(" ×")[0])
+    played = [s for s in slots if s.board != DeckSlot.Board.SIDEBOARD]
+    counts = dict.fromkeys([r.key for r in ROLES], 0)
+    types = OrderedDict((t, 0) for t in TYPE_ORDER[1:])
+    for slot in slots:
+        slot.roles = " ".join(sorted(roles.get(slot.card_id, ())))
+        slot.ptype = primary_type(slot.card.type_line)
+        slot.problems = " ".join(by_name.get(slot.card.name, ()))
+        slot.illegal = slot.card.name in illegal
+        slot.allowed = slot.house_rule and slot.card.legality(deck.format.legality_key) not in ("legal", "restricted")
+    for slot in played:
+        for key in roles.get(slot.card_id, ()):
+            counts[key] += slot.quantity
+        types[slot.ptype] += slot.quantity
+    lands = sum(s.quantity for s in played if s.is_land)
+    targets = settings.COMMANDER_DECK_TARGETS if deck.format.has_commander and deck.format.deck_size >= 100 else {}
+    jobs = []
+    for key, label, n, hl in [("lands", "Lands", lands, "mv:land")] + [(r.key, r.label, counts[r.key], f"role:{r.key}") for r in ROLES if r.key not in ("land-denial", "extra-turns")]:
+        low, high = targets.get(key, (None, None))
+        status = "" if low is None else "is-low" if n < low else "is-high" if n > high else "is-ok"
+        jobs.append({"key": key, "label": label, "count": n, "low": low, "high": high, "status": status, "hl": hl,
+                     "width": min(100, round(n / (high or max(n, 1)) * 100))})
+    return {
+        "check": check,
+        "jobs": jobs,
+        "types": [{"type": t, "count": n} for t, n in types.items() if n],
+        "targets": bool(targets),
+    }
+
+
 def deck_view(request, pk):
     deck = _get_deck(request, pk)
     statuses = ownership.slot_statuses(deck)
@@ -252,6 +298,7 @@ def deck_view(request, pk):
             "sidebar": deck_sidebar(request.user),
             "commander_choices": commander_choices(deck, groups),
             "rarities": ["common", "uncommon", "rare", "mythic"],
+            **deck_check(deck, groups),
         },
     )
 
@@ -303,6 +350,7 @@ def deck_edit(request, pk):
     for slots in groups.values():
         for slot in slots:
             slot.form = SlotForm(instance=slot, prefix=f"s{slot.pk}")
+            slot.not_legal = slot.card.legality(deck.format.legality_key) not in ("legal", "restricted")
     return render(
         request,
         "decks/edit.html",
@@ -313,6 +361,7 @@ def deck_edit(request, pk):
             "total": deck.card_count() - deck.card_count(DeckSlot.Board.SIDEBOARD),
             "identity": deck_identity(deck),
             "short": ownership.overcommitted(request.user, deck),
+            "check": deck_check(deck, groups)["check"],
         },
     )
 

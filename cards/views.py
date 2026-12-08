@@ -7,7 +7,7 @@ from django.utils.cache import patch_cache_control
 from django.views.decorators.http import require_POST
 
 from collection.forms import AddCopyForm
-from collection.models import Deck, FormatProfile, OwnedCopy
+from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy
 
 from . import images
 from .models import COLORS, Card, CardTag, OracleTag, Printing, SyncLog
@@ -55,6 +55,52 @@ def search(request):
             "query": query.urlencode(),
             "view": "list" if request.GET.get("view") == "list" else "grid",
             "tag_options": popular_tags(),
+        },
+    )
+
+
+def banlist(request):
+    """A format's banned cards (and Commander's Game Changers), which you own, and which of your decks hold them."""
+    profiles = list(FormatProfile.objects.all())
+    profile = next((p for p in profiles if p.slug == request.GET.get("format")), None) or next(
+        (p for p in profiles if p.has_commander), profiles[0] if profiles else None
+    )
+    if profile is None:
+        raise Http404("No formats set up.")
+    show = "gc" if request.GET.get("show") == "gc" and profile.has_commander else "banned"
+    cards = Card.objects.select_related("default_printing").order_by("name")
+    if show == "gc":
+        cards = cards.filter(is_game_changer=True)
+    else:
+        cards = cards.filter(legalities__contains={profile.legality_key: "banned"})
+    cards = list(cards)
+    owned = dict(
+        OwnedCopy.objects.filter(owner=request.user, printing__card__in=[c.pk for c in cards])
+        .values_list("printing__card")
+        .annotate(n=Sum("quantity"))
+    )
+    in_decks = {}
+    slots = DeckSlot.objects.filter(deck__owner=request.user, deck__format=profile).exclude(board=DeckSlot.Board.SIDEBOARD)
+    if show == "gc":
+        slots = slots.filter(card__is_game_changer=True)
+    else:
+        slots = slots.exclude(card__legalities__contains={profile.legality_key: "legal"})
+    for slot in slots.select_related("card", "deck").order_by("deck__name"):
+        entry = in_decks.setdefault(slot.card_id, {"card": slot.card, "decks": []})
+        entry["decks"].append({"deck": slot.deck, "house_rule": slot.house_rule})
+    if request.GET.get("owned"):
+        cards = [c for c in cards if c.pk in owned]
+    return render(
+        request,
+        "cards/banned.html",
+        {
+            "profiles": profiles,
+            "profile": profile,
+            "show": show,
+            "cards": cards,
+            "owned": owned,
+            "in_decks": sorted(in_decks.values(), key=lambda e: e["card"].name),
+            "owned_only": bool(request.GET.get("owned")),
         },
     )
 

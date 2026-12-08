@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}{% if show == "gc" %}Game Changers{% else %}Banned in {{ profile.name }}{% endif %}{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <h1>{% if show == "gc" %}Game Changers{% else %}Banned in {{ profile.name }}{% endif %}</h1>
+</div>
+<form method="get" class="row banbar">
+  <div class="seg" role="group" aria-label="List">
+    <a href="?format={{ profile.slug }}" {% if show == "banned" %}aria-current="true"{% endif %}>Banned</a>
+    {% if profile.has_commander %}<a href="?format={{ profile.slug }}&show=gc" {% if show == "gc" %}aria-current="true"{% endif %}>Game Changers</a>{% endif %}
+  </div>
+  <input type="hidden" name="show" value="{{ show }}">
+  <select name="format" aria-label="Format" data-autosubmit>{% for p in profiles %}<option value="{{ p.slug }}" {% if p == profile %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+  <label class="check"><input type="checkbox" name="owned" value="1" {% if owned_only %}checked{% endif %} data-autosubmit> Only cards I own</label>
+  <noscript><button class="btn" type="submit">Show</button></noscript>
+</form>
+<p class="note">{% if show == "gc" %}Game Changers are cards that swing games hard. Bracket 1–2 decks run none and bracket 3 up to three (each deck page counts them). The list comes from Scryfall and updates when you sync card data.{% else %}From Scryfall's legality data; it updates when you sync card data. A deck can keep a banned card as a house rule from its edit screen.{% endif %}</p>
+
+{% if in_decks %}
+<section class="notice {% if show == 'gc' %}warn{% else %}bad{% endif %} inyourdecks">
+  <p><b>{% if show == "gc" %}Game Changers in your {{ profile.name }} decks{% else %}Not legal and in your {{ profile.name }} decks{% endif %}</b></p>
+  <ul class="rlist">
+    {% for e in in_decks %}<li class="lvl-{% if show == 'gc' %}warn{% else %}bad{% endif %}">{% url 'cards:detail' e.card.pk as detail_url %}<b><a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/">{{ e.card.name }}</a></b><span>{% for d in e.decks %}<a href="{% url 'decks:view' d.deck.pk %}">{{ d.deck.name }}</a>{% if d.house_rule %} (house rule){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span></li>{% endfor %}
+  </ul>
+</section>
+{% elif show == "banned" %}
+<p class="ok">None of your {{ profile.name }} decks has a banned card.</p>
+{% endif %}
+
+<div class="results-head"><span>{{ cards|length }} card{{ cards|length|pluralize }}{% if owned_only %} you own{% endif %}</span></div>
+<ul class="cardgrid">
+  {% for card in cards %}
+  <li>
+    {% url 'cards:detail' card.pk as detail_url %}<a href="{{ detail_url }}" title="{{ card.name }}" data-panel="{{ detail_url }}panel/">
+      {% card_img card.default_printing "normal" as src %}
+      {% if src %}<img src="{{ src }}" alt="{{ card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ card.name }}</span>{% endif %}
+    </a>
+    {% with n=owned|get_item:card.pk %}{% if n %}<b class="pown" title="You own {{ n }}">{{ n }}</b>{% endif %}{% endwith %}
+    <span class="cap">{{ card.name }}</span>
+  </li>
+  {% empty %}
+  <li class="muted">Nothing here.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

@@ -378,6 +378,10 @@
       const [k, v] = hl.split(":");
       if (k === "mv") return el.dataset.mv === v;
       if (k === "c") return (el.dataset.c || "").includes(v);
+      if (k === "t") return el.dataset.t === v;
+      if (k === "role") return (el.dataset.roles || "").split(" ").includes(v);
+      if (k === "p") return (el.dataset.p || "").split(" ").includes(v);
+      if (k === "gc") return !!el.dataset.gc;
       return el.dataset.r === v;
     };
     const show = hl => {

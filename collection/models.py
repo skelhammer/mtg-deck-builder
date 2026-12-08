@@ -121,6 +121,8 @@ class DeckSlot(models.Model):
     )
     # A slot shared with another deck on purpose; it does not count against owned copies.
     is_proxy = models.BooleanField(default=False)
+    # A banned or not-legal card the playgroup allows anyway: kept, shown as allowed, not as a problem.
+    house_rule = models.BooleanField(default=False)
 
     class Meta:
         constraints = [

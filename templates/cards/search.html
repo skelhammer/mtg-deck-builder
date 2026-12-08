@@ -2,7 +2,7 @@
 {% load mtg %}
 {% block title %}Cards{% endblock %}
 {% block content %}
-<h1>Cards</h1>
+<div class="pagehead"><h1>Cards</h1><div class="actions"><a class="btn" href="{% url 'cards:banned' %}">Ban list</a><a class="btn" href="{% url 'cards:banned' %}?show=gc">Game Changers</a></div></div>
 <form method="get" class="searchform" role="search">
   <div class="row main">
     <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Card name" aria-label="Card name">

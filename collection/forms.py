@@ -137,5 +137,5 @@ class AddSlotForm(forms.Form):
 class SlotForm(forms.ModelForm):
     class Meta:
         model = DeckSlot
-        fields = ["quantity", "board", "is_proxy"]
-        labels = {"is_proxy": "Proxy"}
+        fields = ["quantity", "board", "is_proxy", "house_rule"]
+        labels = {"is_proxy": "Proxy", "house_rule": "House rule"}

@@ -783,3 +783,32 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .ename > a + .badge { margin-top: 2px; }
 
 .addcard input, .addcard select { font-size: 14.5px; }
+
+/* Rules check, deck jobs and types */
+.rules .rh { margin: 0 0 6px; }
+.rlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rlist li { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--panel) 70%, transparent); border-left: 3px solid var(--line); }
+.rlist li.lvl-bad { border-left-color: var(--bad); }
+.rlist li.lvl-warn { border-left-color: var(--warn); }
+.rlist li.lvl-info { border-left-color: var(--muted); }
+.rlist li span { color: var(--muted); }
+.rlist li[data-hl] { cursor: pointer; }
+.rlist li.hlsrc, .rlist li.hlpin { background: color-mix(in srgb, var(--gold) 16%, var(--panel)); }
+.jobs { min-width: 200px; display: grid; gap: 3px; }
+.job { position: relative; display: grid; grid-template-columns: 1fr auto 44px; gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 8px; font-size: 13px; cursor: pointer; overflow: hidden; }
+.job > i { position: absolute; inset: auto 0 0 0; height: 3px; background: var(--line); }
+.job > i::after { content: ""; display: block; height: 100%; width: var(--w); background: var(--gold); transition: width .6s var(--ease); }
+.job.is-low > i::after { background: var(--warn); }
+.job.is-high > i::after { background: var(--muted); }
+.job small { color: var(--muted); text-align: right; }
+.job.is-low b { color: var(--warn); }
+.job.hlsrc, .job.hlpin { background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.tlegend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: var(--muted); max-width: 230px; }
+.tlegend > span { cursor: pointer; }
+.tlegend b { color: var(--text); }
+.tlegend > span.hlsrc, .tlegend > span.hlpin { color: var(--gold); }
+@media (min-width: 1100px) { .dvside { max-height: calc(100vh - 100px); overflow: auto; } }
+.notice.bad { color: var(--text); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 30%, transparent); }
+
+.banbar { align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+.banbar select { width: auto; }

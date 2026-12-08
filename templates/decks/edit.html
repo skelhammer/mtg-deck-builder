@@ -28,6 +28,7 @@
 {% endif %}
 {% if deck.format.has_commander and not groups.Commander %}<p class="notice">No commander yet. Set a card's board to <strong>Commander</strong>.</p>{% endif %}
 
+{% include "decks/_rules.html" %}
 <input type="search" class="vfilter" placeholder="Find a card in this deck" aria-label="Find a card in this deck" data-filter=".erow">
 {% for group, slots in groups.items %}
 <section class="egroup">
@@ -48,6 +49,7 @@
       <input type="hidden" name="s{{ slot.pk }}-quantity" value="{{ slot.quantity }}">
       <select name="s{{ slot.pk }}-board" aria-label="Board for {{ slot.card.name }}">{% for v, l in slot.form.fields.board.choices %}<option value="{{ v }}" {% if v == slot.board %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
       <label class="check small" title="Shared with another deck on purpose: not counted against copies you own"><input type="checkbox" name="s{{ slot.pk }}-is_proxy" {% if slot.is_proxy %}checked{% endif %}> Proxy</label>
+      {% if slot.not_legal %}<label class="check small" title="Banned or not legal, but your playgroup allows it"><input type="checkbox" name="s{{ slot.pk }}-house_rule" {% if slot.house_rule %}checked{% endif %}> House rule</label>{% endif %}
       <noscript><button class="btn small" type="submit">Save</button></noscript>
     </form>
     <form method="post" action="{% url 'decks:slot_remove' deck.pk slot.pk %}" data-live>{% csrf_token %}<button class="iconlink danger" type="submit" aria-label="Remove {{ slot.card.name }}" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></form>

@@ -157,3 +157,21 @@ LOGGING = {
         "cards": {"handlers": ["console"], "level": "INFO"},
     },
 }
+
+# Commander brackets (https://magic.wizards.com/en/content/commander-format). Settings, not
+# code, so they can follow rule changes: the most Game Changers a bracket allows (None = any),
+# and the highest bracket that still bans mass land denial and chained extra turns.
+COMMANDER_BRACKET_GAME_CHANGERS = {1: 0, 2: 0, 3: 3, 4: None, 5: None}
+COMMANDER_BRACKET_NO_MASS_LAND_DENIAL = 3
+COMMANDER_BRACKET_NO_CHAINED_EXTRA_TURNS = 3
+
+# What a 100-card deck usually wants of each job: (low, high). Counted from Scryfall's
+# oracle tags; the deck page shows each count against these.
+COMMANDER_DECK_TARGETS = {
+    "lands": (36, 38),
+    "ramp": (10, 12),
+    "draw": (10, 12),
+    "removal": (8, 12),
+    "wipes": (2, 4),
+    "protection": (3, 6),
+}
