@@ -170,10 +170,14 @@ All local and rule-based, from synced data; only Commander Spellbook needs the n
 | Cards (search and card page) | Find any card; "do I own this, how many, which decks?" | Designed for phone |
 | Collection | Browse and filter owned cards; edit quantity and condition | Usable |
 | Deck builder | Edit a deck, see stats, flags and suggestions | Read-only is fine |
-| Deck view | Clean decklist grouped by type, with images | Designed for phone |
+| Deck view | Decklist grouped by type in three modes (list, a picture per copy, stacked pictures), mana curve and color charts that highlight their cards, a copyable text list, the owner's other decks alongside | Designed for phone |
 | Import | Upload a CSV or paste a list; preview before saving | Designed for phone |
 | Sell / keep / hunt / buy lists | Selling decisions and bulk-box pulls | Usable |
 | Settings | Sync, last sync date, condition discounts, price thresholds, bracket limits | Usable |
+
+### Look and feel
+
+Server-rendered Django templates with one stylesheet (`static/css/app.css`, dark by default with a light theme) and one small script (`static/js/app.js`) that only adds to pages that already work without it: the theme switch, a card picture on hover, a card details pop-up (`/cards/<id>/panel/`, a fragment of the card page), the deck display modes, chart highlighting and find-in-deck. Card pictures, including the art crops on deck tiles, come through the local image cache.
 
 ## Phases
 

@@ -1,5 +1,6 @@
 """Deck screens: list, create, view (phone-friendly), build (laptop), paste a decklist."""
 
+import re
 from collections import OrderedDict
 
 from django.contrib import messages
@@ -27,6 +28,94 @@ def primary_type(type_line):
     return "Other"
 
 
+SYMBOL = re.compile(r"\{([^}]+)\}")
+CURVE_BUCKETS = 8  # 0..6 and 7+
+
+
+def annotate_slot(slot):
+    """What the deck screens need per slot: the printing to show, rarity, and the keys the charts highlight by."""
+    card = slot.card
+    slot.printing = slot.preferred_printing or card.default_printing
+    slot.rarity = slot.printing.rarity if slot.printing else ""
+    front = card.type_line.split(" // ")[0]
+    slot.is_land = "Land" in front and "Creature" not in front
+    slot.mv_key = "land" if slot.is_land else str(min(CURVE_BUCKETS - 1, int(card.mana_value or 0)))
+    slot.color_key = "".join(c for c in COLORS if any(c in sym for sym in SYMBOL.findall(card.mana_cost or "")))
+    state = getattr(slot, "state", None)
+    slot.need = 0
+    if state and state.status == "missing":
+        slot.need = slot.quantity
+    slot.copies = range(slot.quantity)
+    return slot
+
+
+def deck_charts(groups):
+    """Mana curve and color share of the spells (commander and main deck, lands left out)."""
+    curve = [0] * CURVE_BUCKETS
+    pips = dict.fromkeys(COLORS, 0)
+    for name, slots in groups.items():
+        if name == "Sideboard":
+            continue
+        for slot in slots:
+            if slot.is_land:
+                continue
+            curve[int(slot.mv_key)] += slot.quantity
+            for sym in SYMBOL.findall(slot.card.mana_cost or ""):
+                for c in COLORS:
+                    if c in sym:
+                        pips[c] += slot.quantity
+    top = max(curve) or 1
+    bars = [
+        {"key": str(i), "count": n, "label": f"{i}+" if i == CURVE_BUCKETS - 1 else str(i), "height": max(2, round(n / top * 56))}
+        for i, n in enumerate(curve)
+    ]
+    total = sum(pips.values())
+    stops, arcs, shares, start = [], [], [], 0.0
+    for c in COLORS:
+        if not pips[c]:
+            continue
+        end = start + pips[c] / total * 360
+        stops.append(f"var(--{c}) {start:.1f}deg {end:.1f}deg")
+        arcs.append(f"{c}:{start:.1f}:{end:.1f}")
+        shares.append({"color": c, "percent": round(pips[c] / total * 100)})
+        start = end
+    return {
+        "bars": bars,
+        "pie": f"conic-gradient({', '.join(stops)})" if stops else "var(--C)",
+        "arcs": ",".join(arcs),
+        "shares": shares,
+    }
+
+
+def deck_text(groups):
+    """The list as plain text in the format the paste screen (and Moxfield, Archidekt...) reads."""
+    sections = {"Commander": [], "Deck": [], "Sideboard": []}
+    for name, slots in groups.items():
+        key = name if name in ("Commander", "Sideboard") else "Deck"
+        sections[key].extend(f"{s.quantity} {s.card.name}" for s in slots)
+    blocks = []
+    for heading, lines in sections.items():
+        if lines:
+            lines.sort(key=lambda line: line.split(" ", 1)[1])
+            blocks.append("\n".join([heading, *lines]))
+    return "\n\n".join(blocks)
+
+
+def deck_sidebar(owner):
+    """Every deck of the owner, grouped by format, with its commander colors and card count."""
+    decks = list(Deck.objects.filter(owner=owner).select_related("format").annotate(cards=Sum("slots__quantity")).order_by("name"))
+    identity = {}
+    for deck_id, colors in DeckSlot.objects.filter(deck__owner=owner, board=DeckSlot.Board.COMMANDER).values_list(
+        "deck_id", "card__color_identity"
+    ):
+        identity.setdefault(deck_id, set()).update(colors)
+    by_format = OrderedDict()
+    for d in sorted(decks, key=lambda d: (d.format.name, d.name.lower())):
+        d.identity = [c for c in COLORS if c in identity.get(d.pk, ())]
+        by_format.setdefault(d.format.name, []).append(d)
+    return by_format
+
+
 def grouped_slots(deck, statuses=None):
     """OrderedDict of group name -> [slot], commander first, sideboard last."""
     groups = OrderedDict((name, []) for name in TYPE_ORDER)
@@ -35,6 +124,7 @@ def grouped_slots(deck, statuses=None):
         "card__mana_value", "card__name"
     ):
         slot.state = statuses.get(slot.pk) if statuses else None
+        annotate_slot(slot)
         if slot.board == DeckSlot.Board.COMMANDER:
             groups["Commander"].append(slot)
         elif slot.board == DeckSlot.Board.SIDEBOARD:
@@ -63,21 +153,26 @@ def deck_list(request):
         Deck.objects.filter(owner=request.user)
         .select_related("format")
         .annotate(cards=Sum("slots__quantity"), slot_count=Count("slots"))
-        .prefetch_related("slots__card")
+        .prefetch_related("slots__card__default_printing")
+        .order_by("format__name", "name")
     )
     short = ownership.overcommitted(request.user)
     short_by_deck = {}
     for item in short:
         for deck_id, _name, _n in item.decks:
             short_by_deck[deck_id] = short_by_deck.get(deck_id, 0) + 1
-    rows = [
-        {
-            "deck": d,
-            "commanders": [s.card for s in d.slots.all() if s.board == DeckSlot.Board.COMMANDER],
-            "warnings": short_by_deck.get(d.pk, 0),
-        }
-        for d in decks
-    ]
+    rows = []
+    for d in decks:
+        commanders = [s.card for s in d.slots.all() if s.board == DeckSlot.Board.COMMANDER]
+        colors = set().union(*(c.color_identity for c in commanders)) if commanders else set()
+        rows.append(
+            {
+                "deck": d,
+                "commanders": commanders,
+                "identity": [c for c in COLORS if c in colors],
+                "warnings": short_by_deck.get(d.pk, 0),
+            }
+        )
     return render(request, "decks/list.html", {"rows": rows, "short": short})
 
 
@@ -117,6 +212,7 @@ def deck_view(request, pk):
     statuses = ownership.slot_statuses(deck)
     groups = grouped_slots(deck, statuses)
     counts = {k: sum(s.quantity for s in v) for k, v in groups.items()}
+    states = [s.status for s in statuses.values()]
     return render(
         request,
         "decks/view.html",
@@ -126,9 +222,13 @@ def deck_view(request, pk):
             "counts": counts,
             "total": deck.card_count() - deck.card_count(DeckSlot.Board.SIDEBOARD),
             "identity": deck_identity(deck),
-            "images": request.GET.get("images") == "1",
             "short": ownership.overcommitted(request.user, deck),
-            "missing_count": sum(1 for s in statuses.values() if s.status == "missing"),
+            "missing_count": states.count("missing"),
+            "proxy_count": states.count("proxy"),
+            "charts": deck_charts(groups),
+            "text": deck_text(groups),
+            "sidebar": deck_sidebar(request.user),
+            "rarities": ["common", "uncommon", "rare", "mythic"],
         },
     )
 

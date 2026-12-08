@@ -1,0 +1,33 @@
+{% load mtg %}
+<article class="mcard t-{{ tint }}">
+  <div class="mimg">
+    {% if printing and image_count %}
+      {% for face in faces %}{% if face.image is not None %}{% card_img printing "normal" face.image as src %}<img src="{{ src }}" alt="{{ face.name }}" width="488" height="680"{% if not forloop.first %} loading="lazy"{% endif %}>{% endif %}{% endfor %}
+    {% else %}<div class="noimg">{{ card.name }}</div>{% endif %}
+  </div>
+  <div class="mbody">
+    <div class="mhead">{% if heading %}<h1>{{ card.name }}</h1>{% else %}<h3>{{ card.name }}</h3>{% endif %}{% if faces|length == 1 %}<span class="cost">{{ card.mana_cost|mana }}</span>{% endif %}</div>
+    <div class="mtags">
+      {% if printing %}<span class="rbadge {{ printing.rarity }}">{{ printing.get_rarity_display }}</span>
+      <span class="chip" title="{{ printing.set_name }}">{{ printing.set_code|upper }}{% if printing.released_at %} · {{ printing.released_at|date:"Y" }}{% endif %}</span>{% endif %}
+      {% if owned_total %}<span class="badge own">you own {{ owned_total }}</span>{% else %}<span class="badge">not owned</span>{% endif %}
+      {% if cheapest is not None %}<span class="chip" title="Cheapest retail price of any printing">from {{ cheapest|usd }}</span>{% endif %}
+      {% if card.is_game_changer %}<span class="badge gc" title="On the Commander Game Changers list">Game Changer</span>{% endif %}
+      {% if card.is_reserved %}<span class="badge">Reserved List</span>{% endif %}
+    </div>
+    {% for face in faces %}
+    <section class="mface">
+      {% if faces|length > 1 %}<div class="fhead"><b>{{ face.name }}</b><span class="cost">{{ face.mana_cost|mana }}</span></div>{% endif %}
+      <div class="mtype">{{ face.type_line }}</div>
+      <div class="otext">{{ face.oracle_text|rules|default:'<p class="rem">(no rules text)</p>' }}</div>
+      {% if face.power or face.toughness or face.loyalty %}<div class="mstat">{% if face.power or face.toughness %}<span title="Power / toughness">{{ face.power }}/{{ face.toughness }}</span>{% endif %}{% if face.loyalty %}<span title="Starting loyalty">◈ {{ face.loyalty }}</span>{% endif %}</div>{% endif %}
+    </section>
+    {% endfor %}
+    <ul class="legal" aria-label="Legality">
+      {% for profile, status in formats %}<li class="lg-{{ status }}" title="{{ status|legality_label }} in {{ profile.name }}">{{ profile.name }}{% if status != "legal" %} <strong>{{ status|legality_label }}</strong>{% endif %}</li>{% endfor %}
+    </ul>
+    {% if decks %}<p class="note">In your decks: {% for s in decks %}<a href="{% url 'decks:view' s.deck_id %}">{{ s.deck.name }}</a>{% if s.quantity > 1 %} ×{{ s.quantity }}{% endif %}{% if s.is_proxy %} (proxy){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    {% if card.edhrec_rank %}<p class="note">EDHREC rank {{ card.edhrec_rank }} · mana value {{ card.mana_value|floatformat:"-2" }}</p>{% endif %}
+    {% block panel_extra %}{% endblock %}
+  </div>
+</article>

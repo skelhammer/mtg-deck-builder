@@ -1,31 +1,36 @@
 {% extends "base.html" %}
 {% load mtg %}
 {% block title %}Decks{% endblock %}
+{% block main_class %}page wide{% endblock %}
 {% block content %}
 <div class="pagehead">
   <h1>Decks</h1>
-  <div class="actions"><a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">New deck</a></div>
+  <div class="actions"><a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a></div>
 </div>
 {% if short %}
 <p class="notice warn">{{ short|length }} card{{ short|length|pluralize }} {{ short|length|pluralize:"is,are" }} used in more decks than you own. <a href="{% url 'collection:warnings' %}">See which</a></p>
 {% endif %}
 {% if rows %}
+{% regroup rows by deck.format.name as by_format %}
+{% for fmt in by_format %}
+<h2 class="fmt-title">{{ fmt.grouper }} · {{ fmt.list|length }}</h2>
 <ul class="decklist">
-  {% for r in rows %}
+  {% for r in fmt.list %}
   <li>
     <a class="deckcard" href="{% url 'decks:view' r.deck.pk %}">
       {% with r.commanders|first as cmd %}
-        {% if cmd and cmd.default_printing %}{% card_img cmd.default_printing "normal" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" width="146" height="107" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}
+        {% if cmd and cmd.default_printing and cmd.default_printing.images %}{% card_img cmd.default_printing "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}
       {% endwith %}
       <span class="body">
-        <strong>{{ r.deck.name }}</strong>
-        <span class="muted small">{% for c in r.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ r.deck.format.name }}{% endfor %}</span>
-        <span class="small">{{ r.deck.cards|default:0 }} cards{% if r.deck.target_bracket %} · Bracket {{ r.deck.target_bracket }}{% endif %}{% if r.warnings %} · <span class="warn">{{ r.warnings }} short</span>{% endif %}</span>
+        <strong><span>{{ r.deck.name }}</span><span class="pips">{% for c in r.identity %}{{ c|pip }}{% endfor %}</span></strong>
+        <span class="muted small">{% for c in r.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}No commander set{% endfor %}</span>
+        <span class="small">{{ r.deck.cards|default:0 }} cards{% if r.deck.target_bracket %} · Bracket {{ r.deck.target_bracket }}{% endif %}{% if r.warnings %} · <span class="warn">{{ r.warnings }} short</span>{% endif %}{% if r.deck.source_binder %} · <span class="muted">from {{ r.deck.source_binder }}</span>{% endif %}</span>
       </span>
     </a>
   </li>
   {% endfor %}
 </ul>
+{% endfor %}
 {% else %}
 <div class="notice"><p>No decks yet. <a href="{% url 'decks:new' %}">Create one</a>, <a href="{% url 'decks:paste' %}">paste a decklist</a>, or import a ManaBox binder as a deck from <a href="{% url 'collection:import' %}">Import</a>.</p></div>
 {% endif %}

@@ -7,18 +7,27 @@ from django.utils.safestring import mark_safe
 register = template.Library()
 
 SYMBOL = re.compile(r"\{([^}]+)\}")
-COLOR_CLASS = {"W": "w", "U": "u", "B": "b", "R": "r", "G": "g", "C": "c"}
+REMINDER = re.compile(r"\(([^()]*)\)")
+PIP = {c: f"var(--{c})" for c in "WUBRGC"}
+SPECIAL = {"T": "↷", "Q": "↶", "S": "❄", "E": "⚡", "C": "◇"}
 
 
 def _symbol(match):
+    """One mana symbol as a coloured pip: colours as plain circles, hybrids split diagonally, generic as a number."""
     raw = match.group(1)
-    code = raw.upper()
-    parts = code.split("/")
-    css = COLOR_CLASS.get(parts[0], "n")
-    if len(parts) > 1 and parts[1] in COLOR_CLASS:
-        css = f"{css} hy-{COLOR_CLASS[parts[1]]}"
-    label = {"T": "↷", "Q": "↶"}.get(code, raw)
-    return f'<abbr class="ms ms-{css}" title="{{{raw}}}">{label}</abbr>'
+    sym = raw.upper()
+    background, text, css = PIP["C"], sym, "pp"
+    if sym in ("W", "U", "B", "R", "G"):
+        background, text, css = PIP[sym], "", f"pp c{sym}"
+    elif m := re.fullmatch(r"([WUBRGC])/([WUBRGC])", sym):
+        background, text = f"linear-gradient(135deg,{PIP[m[1]]} 50%,{PIP[m[2]]} 50%)", ""
+    elif m := re.fullmatch(r"(\d+)/([WUBRG])", sym):
+        background, text = f"linear-gradient(135deg,{PIP['C']} 50%,{PIP[m[2]]} 50%)", m[1]
+    elif m := re.fullmatch(r"([WUBRG])(?:/[WUBRG])?/P", sym):
+        background, text = PIP[m[1]], "ϕ"
+    elif sym in SPECIAL:
+        text = SPECIAL[sym]
+    return f'<i class="{css}" style="background:{background}" title="{{{raw}}}" role="img" aria-label="{raw}">{text}</i>'
 
 
 @register.filter
@@ -31,12 +40,26 @@ def mana(text):
 
 @register.filter
 def rules(text):
-    """Oracle text with symbols rendered and line breaks kept."""
+    """Oracle text: symbols as pips, reminder text in italics, one paragraph per line."""
     if not text:
         return ""
-    html = SYMBOL.sub(_symbol, escape(text))
+    html = SYMBOL.sub(_symbol, REMINDER.sub(r'<i class="rem">(\1)</i>', escape(text)))
     paragraphs = [p for p in html.split("\n") if p.strip()]
     return mark_safe("".join(f"<p>{p}</p>" if p != "//" else '<hr class="face-break">' for p in paragraphs))
+
+
+LEGALITY_LABELS = {"legal": "Legal", "not_legal": "Not legal", "banned": "Banned", "restricted": "Restricted"}
+
+
+@register.filter
+def legality_label(status):
+    return LEGALITY_LABELS.get(status, str(status).replace("_", " ").capitalize())
+
+
+@register.filter
+def pip(color):
+    """A single colour dot, e.g. for a deck's colour identity."""
+    return mark_safe(f'<i class="dot-pip" style="background:var(--{escape(color)})" title="{escape(color)}"></i>')
 
 
 @register.filter

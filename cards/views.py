@@ -7,10 +7,10 @@ from django.utils.cache import patch_cache_control
 from django.views.decorators.http import require_POST
 
 from collection.forms import AddCopyForm
-from collection.models import FormatProfile, OwnedCopy
+from collection.models import Deck, FormatProfile, OwnedCopy
 
 from . import images
-from .models import Card, CardTag, OracleTag, Printing, SyncLog
+from .models import COLORS, Card, CardTag, OracleTag, Printing, SyncLog
 from .search import CardSearchForm, popular_tags, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
 
@@ -25,6 +25,7 @@ def home(request):
             "card_count": Card.objects.count(),
             "printing_count": Printing.objects.count(),
             "owned_count": OwnedCopy.objects.filter(owner=request.user).aggregate(n=Sum("quantity"))["n"] or 0,
+            "deck_count": Deck.objects.filter(owner=request.user).count(),
             "running": running_sync(),
         },
     )
@@ -51,37 +52,67 @@ def search(request):
     )
 
 
-def detail(request, oracle_id):
-    card = get_object_or_404(Card.objects.select_related("default_printing"), pk=oracle_id)
+def card_faces(card, printing):
+    """One dict per face: what the card panel shows. Single-faced cards get one face from the card itself."""
+    raw = card.card_faces if len(card.card_faces or []) > 1 else [{}]
+    image_faces = printing.face_count if printing else 0
+    faces = []
+    for i, f in enumerate(raw):
+        faces.append(
+            {
+                "name": f.get("name", card.name),
+                "mana_cost": f.get("mana_cost", card.mana_cost) if f else card.mana_cost,
+                "type_line": f.get("type_line", card.type_line) if f else card.type_line,
+                "oracle_text": f.get("oracle_text", "") if f else card.oracle_text,
+                "power": f.get("power") if f else card.power,
+                "toughness": f.get("toughness") if f else card.toughness,
+                "loyalty": f.get("loyalty") if f else card.loyalty,
+                "image": i if i < image_faces else None,
+            }
+        )
+    return faces
+
+
+def card_context(request, card):
     printings = list(card.printings.order_by("-released_at", "set_code"))
-    owned = (
+    printing = card.default_printing or (printings[0] if printings else None)
+    owned = list(
         OwnedCopy.objects.filter(owner=request.user, printing__card=card)
         .select_related("printing")
         .order_by("printing__set_code")
     )
-    formats = [
-        (profile, card.legality(profile.legality_key))
-        for profile in FormatProfile.objects.all()
-    ]
-    tags = OracleTag.objects.filter(cardtag__card=card).order_by("slug")
-    return render(
-        request,
-        "cards/detail.html",
-        {
-            "card": card,
-            "printing": card.default_printing or (printings[0] if printings else None),
-            "printings": printings,
-            "owned": owned,
-            "owned_total": sum(o.quantity for o in owned),
-            "formats": formats,
-            "tags": tags,
-            "decks": card.deck_slots.filter(deck__owner=request.user).select_related("deck"),
-            "add_form": AddCopyForm(card=card) if printings else None,
-        },
-    )
+    prices = [p.price_retail for p in printings if p.price_retail is not None]
+    identity = [c for c in COLORS if c in card.color_identity]
+    return {
+        "card": card,
+        "printing": printing,
+        "printings": printings,
+        "faces": card_faces(card, printing),
+        "image_count": printing.face_count if printing else 0,
+        "owned": owned,
+        "owned_total": sum(o.quantity for o in owned),
+        "formats": [(profile, card.legality(profile.legality_key)) for profile in FormatProfile.objects.all()],
+        "tags": OracleTag.objects.filter(cardtag__card=card).order_by("slug"),
+        "decks": card.deck_slots.filter(deck__owner=request.user).select_related("deck"),
+        "cheapest": min(prices) if prices else None,
+        "tint": "gold" if len(identity) > 1 else (identity[0] if identity else "C"),
+    }
 
 
-SIZES = {"small", "normal", "large"}
+def detail(request, oracle_id):
+    card = get_object_or_404(Card.objects.select_related("default_printing"), pk=oracle_id)
+    context = card_context(request, card)
+    context["add_form"] = AddCopyForm(card=card) if context["printings"] else None
+    return render(request, "cards/detail.html", context)
+
+
+def panel(request, oracle_id):
+    """The card panel alone, for the pop-up a card row opens."""
+    card = get_object_or_404(Card.objects.select_related("default_printing"), pk=oracle_id)
+    return render(request, "cards/_panel_modal.html", card_context(request, card))
+
+
+SIZES = {"small", "normal", "large", "art_crop"}
 
 
 def image(request, scryfall_id, size, face):

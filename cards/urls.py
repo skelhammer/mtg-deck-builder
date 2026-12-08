@@ -7,6 +7,7 @@ app_name = "cards"
 urlpatterns = [
     path("", views.search, name="search"),
     path("<uuid:oracle_id>/", views.detail, name="detail"),
+    path("<uuid:oracle_id>/panel/", views.panel, name="panel"),
     path("img/<uuid:scryfall_id>/<str:size>/<int:face>.jpg", views.image, name="image"),
     path("autocomplete/", views.autocomplete, name="autocomplete"),
     path("settings/", views.data_settings, name="settings"),

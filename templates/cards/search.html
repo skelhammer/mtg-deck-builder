@@ -54,7 +54,7 @@
   <tbody>
   {% for card in page %}
     <tr>
-      <td><a href="{% url 'cards:detail' card.pk %}">{{ card.name }}</a>{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}</td>
+      <td>{% url 'cards:detail' card.pk as detail_url %}<a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" data-name="{{ card.name }}"{% if card.default_printing.images %} data-img="{% card_img card.default_printing 'normal' 0 %}"{% endif %}>{{ card.name }}</a>{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}</td>
       <td class="cost">{{ card.mana_cost|mana }}</td>
       <td class="hide-sm">{{ card.type_line }}</td>
       <td class="num">{{ card.cheapest|usd }}</td>
@@ -66,7 +66,7 @@
 <ul class="cardgrid">
   {% for card in page %}
   <li>
-    <a href="{% url 'cards:detail' card.pk %}" title="{{ card.name }}">
+    {% url 'cards:detail' card.pk as detail_url %}<a href="{{ detail_url }}" title="{{ card.name }}" data-panel="{{ detail_url }}panel/">
       {% card_img card.default_printing "normal" as src %}
       {% if src %}<img src="{{ src }}" alt="{{ card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ card.name }}</span>{% endif %}
     </a>

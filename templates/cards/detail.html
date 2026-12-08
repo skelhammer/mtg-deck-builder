@@ -3,67 +3,36 @@
 {% block title %}{{ card.name }}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="{% url 'cards:search' %}">Cards</a> ›</p>
-<article class="carddetail">
-  <div class="art">
-    {% if printing %}
-      {% card_img printing "normal" 0 as src0 %}
-      <img src="{{ src0 }}" alt="{{ card.name }}" width="488" height="680">
-      {% if printing.face_count > 1 %}
-        {% card_img printing "normal" 1 as src1 %}
-        <img src="{{ src1 }}" alt="{{ card.name }} (back face)" width="488" height="680" loading="lazy">
-      {% endif %}
+<div class="carddetail">{% include "cards/_panel.html" with heading=True %}</div>
+
+<div class="twocol">
+  <section class="panel">
+    <h2>You own</h2>
+    {% if owned %}
+    <p><strong>{{ owned_total }}</strong> cop{{ owned_total|pluralize:"y,ies" }}</p>
+    <ul class="plain">{% for o in owned %}<li><a href="{% url 'collection:copy_edit' o.pk %}?next={{ request.path|urlencode }}">{{ o.quantity }}× {{ o.printing.set_code|upper }} #{{ o.printing.collector_number }}</a> · {{ o.get_condition_display }}{% if o.finish != "nonfoil" %} · {{ o.get_finish_display }}{% endif %}{% if o.location %} · {{ o.location }}{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">None yet.</p>{% endif %}
+    {% if add_form %}
+    <details class="addcopy">
+      <summary>+ Add to collection</summary>
+      <form method="post" action="{% url 'collection:copy_add' card.pk %}" class="grid-fields">
+        {% csrf_token %}
+        <label>Printing{{ add_form.printing }}</label>
+        <label>Quantity{{ add_form.quantity }}</label>
+        <label>Condition{{ add_form.condition }}</label>
+        <label>Finish{{ add_form.finish }}</label>
+        <label>Binder or box{{ add_form.location }}</label>
+        <button class="btn primary" type="submit">Add</button>
+      </form>
+    </details>
     {% endif %}
-  </div>
-  <div class="info">
-    <h1>{{ card.name }} <span class="cost">{{ card.mana_cost|mana }}</span></h1>
-    <p class="typeline">{{ card.type_line }}{% if card.power or card.toughness %} · {{ card.power }}/{{ card.toughness }}{% endif %}{% if card.loyalty %} · Loyalty {{ card.loyalty }}{% endif %}</p>
-    <div class="oracle">{{ card.oracle_text|rules }}</div>
-    <p class="meta">
-      Mana value {{ card.mana_value|floatformat:"-2" }} · Color identity <span class="cost">{% for c in card.color_identity %}{% with "{"|add:c|add:"}" as sym %}{{ sym|mana }}{% endwith %}{% empty %}colorless{% endfor %}</span>
-      {% if card.is_game_changer %}<br><span class="badge gc">Game Changer</span>{% endif %}
-      {% if card.is_reserved %}<span class="badge">Reserved List</span>{% endif %}
-    </p>
-
-    <section>
-      <h2>You own</h2>
-      {% if owned %}
-      <p><strong>{{ owned_total }}</strong> cop{{ owned_total|pluralize:"y,ies" }}</p>
-      <ul class="plain">{% for o in owned %}<li><a href="{% url 'collection:copy_edit' o.pk %}?next={{ request.path|urlencode }}">{{ o.quantity }}× {{ o.printing.set_code|upper }} #{{ o.printing.collector_number }}</a> · {{ o.get_condition_display }}{% if o.finish != "nonfoil" %} · {{ o.get_finish_display }}{% endif %}{% if o.location %} · {{ o.location }}{% endif %}</li>{% endfor %}</ul>
-      {% else %}<p class="muted">None.</p>{% endif %}
-      {% if decks %}<p>In decks: {% for s in decks %}<a href="{% url 'decks:view' s.deck_id %}">{{ s.deck.name }}</a>{% if s.quantity > 1 %} ×{{ s.quantity }}{% endif %}{% if s.is_proxy %} (proxy){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-      {% if add_form %}
-      <details class="addcopy">
-        <summary>Add to collection</summary>
-        <form method="post" action="{% url 'collection:copy_add' card.pk %}" class="grid-fields">
-          {% csrf_token %}
-          <label>Printing{{ add_form.printing }}</label>
-          <label>Quantity{{ add_form.quantity }}</label>
-          <label>Condition{{ add_form.condition }}</label>
-          <label>Finish{{ add_form.finish }}</label>
-          <label>Binder or box{{ add_form.location }}</label>
-          <button class="btn primary" type="submit">Add</button>
-        </form>
-      </details>
-      {% endif %}
-    </section>
-
-    <section>
-      <h2>Legality</h2>
-      <ul class="legal">
-        {% for profile, status in formats %}
-        <li class="lg-{{ status }}"><span>{{ profile.name }}</span><strong>{{ status|cut:"_"|title }}</strong></li>
-        {% endfor %}
-      </ul>
-    </section>
-
-    {% if tags %}
-    <section>
-      <h2>Tags</h2>
-      <p class="tags">{% for t in tags %}<a class="tag" href="{% url 'cards:search' %}?tag={{ t.slug }}" title="{{ t.description }}">{{ t.slug }}</a>{% endfor %}</p>
-    </section>
-    {% endif %}
-  </div>
-</article>
+  </section>
+  <section class="panel">
+    <h2>Tags</h2>
+    {% if tags %}<p class="tags">{% for t in tags %}<a class="tag" href="{% url 'cards:search' %}?tag={{ t.slug }}" title="{{ t.description }}">{{ t.slug }}</a>{% endfor %}</p>
+    {% else %}<p class="muted">No tags.</p>{% endif %}
+  </section>
+</div>
 
 <section>
   <h2>Printings and prices</h2>

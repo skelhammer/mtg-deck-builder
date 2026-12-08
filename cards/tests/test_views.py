@@ -89,11 +89,20 @@ class PageTests(LoadedTestCase):
         response = self.client.get(reverse("cards:search"), {"tag": "nope-nope"})
         self.assertContains(response, "No tag called")
 
+    def test_card_panel(self):
+        card = Card.objects.get(name="Day Side // Night Side")
+        response = self.client.get(reverse("cards:panel", args=[card.pk]))
+        self.assertContains(response, "Day text.")
+        self.assertContains(response, "Open card page")
+        self.assertNotContains(response, "<html")  # a fragment for the pop-up, not a page
+
     def test_detail_page(self):
         card = Card.objects.get(name="Day Side // Night Side")
         response = self.client.get(reverse("cards:detail", args=[card.pk]))
         self.assertContains(response, "Day text.")
-        self.assertContains(response, "face-break")
+        self.assertContains(response, "Night text.")  # each face gets its own section
+        self.assertContains(response, "/normal/1.jpg")  # and the back face its picture
+        self.assertContains(response, "Not legal")  # Standard
         self.assertContains(response, "ramp")  # its tag
         self.assertContains(response, "Commander")  # legality row from the seeded format profiles
 

@@ -1,26 +1,28 @@
 {% load static %}<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t;}catch(e){}})();</script>
   <title>{% block title %}Deck Builder{% endblock %} · MTG Deck Builder</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='3' width='20' height='26' rx='3' fill='%23845ef7'/><rect x='9' y='6' width='14' height='10' rx='1' fill='%23fff' opacity='.85'/></svg>">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2318181b'/%3E%3Ccircle cx='10' cy='12' r='3.2' fill='%23f2e3b8'/%3E%3Ccircle cx='22' cy='12' r='3.2' fill='%233b8fd9'/%3E%3Ccircle cx='16' cy='17' r='3.2' fill='%23a48fc9'/%3E%3Ccircle cx='10' cy='22' r='3.2' fill='%23e5554f'/%3E%3Ccircle cx='22' cy='22' r='3.2' fill='%233fae6a'/%3E%3C/svg%3E">
 </head>
 <body>
   {% if user.is_authenticated %}
   <header class="topbar">
-    <a class="brand" href="{% url 'home' %}">Deck Builder</a>
-    <nav>
-      {% url 'cards:search' as search_url %}{% url 'collection:list' as coll_url %}{% url 'decks:list' as decks_url %}{% url 'collection:import' as import_url %}{% url 'cards:settings' as settings_url %}
-      <a href="{{ search_url }}"{% if request.path|slice:":7" == "/cards/" and request.path != settings_url %} aria-current="page"{% endif %}>Cards</a>
-      <a href="{{ coll_url }}"{% if request.path == coll_url or "/collection/copy" in request.path %} aria-current="page"{% endif %}>Collection</a>
-      <a href="{{ decks_url }}"{% if request.path|slice:":7" == "/decks/" %} aria-current="page"{% endif %}>Decks</a>
-      <a href="{{ import_url }}"{% if "/collection/import" in request.path %} aria-current="page"{% endif %}>Import</a>
-      <a href="{{ settings_url }}"{% if request.path == settings_url %} aria-current="page"{% endif %}>Settings</a>
-      <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="linklike" type="submit">Log out</button></form>
+    <a class="brand" href="{% url 'home' %}"><span class="logo" aria-hidden="true"><i style="background:var(--W)"></i><i style="background:var(--U)"></i><i style="background:var(--R)"></i><i style="background:var(--G)"></i></span>Deck Builder</a>
+    {% url 'cards:search' as search_url %}{% url 'collection:list' as coll_url %}{% url 'decks:list' as decks_url %}{% url 'collection:import' as import_url %}{% url 'cards:settings' as settings_url %}
+    <nav class="tabs" aria-label="Main">
+      <a href="{{ search_url }}"{% if request.path|slice:":7" == "/cards/" and request.path != settings_url %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Cards</span></a>
+      <a href="{{ coll_url }}"{% if request.path == coll_url or "/collection/copy" in request.path or "/collection/warnings" in request.path %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg><span>Collection</span></a>
+      <a href="{{ decks_url }}"{% if request.path|slice:":7" == "/decks/" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="13" height="17" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/></svg><span>Decks</span></a>
+      <a href="{{ import_url }}"{% if "/collection/import" in request.path %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span>Import</span></a>
     </nav>
+    <span class="spacer"></span>
+    <a class="iconbtn" href="{{ settings_url }}" title="Settings and card data" aria-label="Settings"{% if request.path == settings_url %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></a>
+    <button class="iconbtn" type="button" data-theme-toggle title="Light or dark" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="iconbtn" type="submit" title="Log out" aria-label="Log out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button></form>
   </header>
   {% endif %}
   <main class="{% block main_class %}page{% endblock %}">
@@ -32,8 +34,13 @@
   {% if user.is_authenticated %}
   <footer class="foot">
     {% if last_sync_at %}Card data and prices as of {{ last_sync_at|date:"M j, Y H:i" }}{% else %}Card data not synced yet{% endif %}
-    · Card data from <a href="https://scryfall.com">Scryfall</a>
+    · Card data and images from <a href="https://scryfall.com">Scryfall</a>
   </footer>
+  <div id="cardPeek" class="cardpeek" hidden aria-hidden="true"></div>
+  <div id="cardModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Card details">
+    <div class="mbox"><div class="mhd"><h2>Card details</h2><button class="iconbtn" type="button" data-modal-close aria-label="Close" title="Close (Esc)">✕</button></div><div class="mslot"></div></div>
+  </div>
+  <script src="{% static 'js/app.js' %}" defer></script>
   {% endif %}
   {% block scripts %}{% endblock %}
 </body>

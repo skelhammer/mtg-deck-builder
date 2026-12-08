@@ -144,7 +144,9 @@ class DeckPageTests(DeckTestBase):
         self.assertContains(response, "Commander")
         self.assertContains(response, "Artifact")
         self.assertContains(response, "not owned")
-        self.assertContains(self.client.get(reverse("decks:view", args=[deck.pk]), {"images": "1"}), "cardgrid")
+        self.assertContains(response, 'class="pcard st-missing')  # picture tiles, unowned ones marked
+        self.assertContains(response, 'id="deckText">Commander\n1 Testa, the Unifier\n\nDeck\n1 Test Bolt')  # the copyable list
+        self.assertContains(response, 'data-hl="mv:')  # the mana curve
         self.assertContains(self.client.get(reverse("decks:edit", args=[deck.pk])), "Add a card")
         self.assertContains(self.client.get(reverse("decks:list")), "Alpha")
 

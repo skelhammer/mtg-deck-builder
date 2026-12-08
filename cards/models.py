@@ -103,9 +103,14 @@ class Printing(models.Model):
 
     def image_url(self, size="normal", face=0):
         try:
-            return self.images[face][size]
+            urls = self.images[face]
         except (IndexError, KeyError, TypeError):
             return None
+        url = urls.get(size)
+        if url is None and size == "art_crop" and urls.get("normal"):
+            # Scryfall serves every size under the same path; the sync stores only the card sizes.
+            url = urls["normal"].replace("/normal/", "/art_crop/", 1)
+        return url
 
     def price_for(self, finish="nonfoil"):
         """Retail price for a finish, falling back to another finish if that one has none."""

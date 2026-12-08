@@ -52,7 +52,7 @@
   <tbody>
   {% for c in page %}
     <tr>
-      <td><a href="{% url 'cards:detail' c.printing.card_id %}">{{ c.printing.card.name }}</a>{% if c.finish != "nonfoil" %} <span class="badge foil">{{ c.get_finish_display }}</span>{% endif %}{% if c.language != "en" %} <span class="badge">{{ c.language|upper }}</span>{% endif %}</td>
+      <td>{% url 'cards:detail' c.printing.card_id as detail_url %}<a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" data-name="{{ c.printing.card.name }}"{% if c.printing.images %} data-img="{% card_img c.printing 'normal' 0 %}"{% endif %}>{{ c.printing.card.name }}</a>{% if c.finish != "nonfoil" %} <span class="badge foil">{{ c.get_finish_display }}</span>{% endif %}{% if c.language != "en" %} <span class="badge">{{ c.language|upper }}</span>{% endif %}</td>
       <td class="num"><a href="{% url 'collection:copy_edit' c.pk %}?next={{ request.get_full_path|urlencode }}" title="Edit">{{ c.quantity }}</a></td>
       <td><span title="{{ c.printing.set_name }}">{{ c.printing.set_code|upper }}</span> <span class="muted">#{{ c.printing.collector_number }}</span></td>
       <td class="hide-sm">{{ c.condition }}</td>
