@@ -106,8 +106,17 @@ def deck_text(groups):
     return "\n\n".join(blocks)
 
 
+def deck_group(deck):
+    """(sort key, heading): decks in folders come first, by folder; the rest by format."""
+    return ((0, deck.folder.lower()), deck.folder) if deck.folder else ((1, deck.format.name.lower()), deck.format.name)
+
+
+def folder_names(owner):
+    return list(Deck.objects.filter(owner=owner).exclude(folder="").order_by("folder").values_list("folder", flat=True).distinct())
+
+
 def deck_sidebar(owner):
-    """Every deck of the owner, grouped by format, with its commander colors and card count."""
+    """Every deck of the owner, grouped by folder or format, with its commander colors and card count."""
     decks = list(Deck.objects.filter(owner=owner).select_related("format").annotate(cards=Sum("slots__quantity")).order_by("name"))
     identity = {}
     for deck_id, colors in DeckSlot.objects.filter(deck__owner=owner, board=DeckSlot.Board.COMMANDER).values_list(
@@ -115,9 +124,9 @@ def deck_sidebar(owner):
     ):
         identity.setdefault(deck_id, set()).update(colors)
     by_format = OrderedDict()
-    for d in sorted(decks, key=lambda d: (d.format.name, d.name.lower())):
+    for d in sorted(decks, key=lambda d: (deck_group(d)[0], d.name.lower())):
         d.identity = [c for c in COLORS if c in identity.get(d.pk, ())]
-        by_format.setdefault(d.format.name, []).append(d)
+        by_format.setdefault(deck_group(d)[1], []).append(d)
     return by_format
 
 
@@ -173,6 +182,8 @@ def deck_list(request):
         check = rules.check_deck(d, list(d.slots.all()))
         rows.append(
             {
+                "group": deck_group(d)[1],
+                "group_key": deck_group(d)[0],
                 "check": check,
                 "deck": d,
                 "commanders": commanders,
@@ -180,6 +191,7 @@ def deck_list(request):
                 "warnings": short_by_deck.get(d.pk, 0),
             }
         )
+    rows.sort(key=lambda r: (r["group_key"], r["deck"].name.lower()))
     return render(request, "decks/list.html", {"rows": rows, "short": short})
 
 
@@ -191,7 +203,7 @@ def deck_new(request):
         deck.save()
         messages.success(request, f"Created {deck.name}. Add cards below or paste a list.")
         return redirect("decks:edit", pk=deck.pk)
-    return render(request, "decks/form.html", {"form": form, "title": "New deck"})
+    return render(request, "decks/form.html", {"form": form, "title": "New deck", "folder_names": folder_names(request.user)})
 
 
 def deck_settings(request, pk):
@@ -201,7 +213,7 @@ def deck_settings(request, pk):
         form.save()
         messages.success(request, "Deck settings saved.")
         return redirect("decks:view", pk=deck.pk)
-    return render(request, "decks/form.html", {"form": form, "title": f"{deck.name}: settings", "deck": deck})
+    return render(request, "decks/form.html", {"form": form, "title": f"{deck.name}: settings", "deck": deck, "folder_names": folder_names(request.user)})
 
 
 def deck_delete(request, pk):

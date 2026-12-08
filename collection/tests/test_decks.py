@@ -462,3 +462,18 @@ class NewScanImportTests(DeckTestBase):
         self.assertIn("Test Rock", slots)  # and nothing was taken out of it
         batch.refresh_from_db()
         self.assertEqual(batch.scanned_through.isoformat(), "2026-03-05T09:00:00+00:00")
+
+
+class DeckFolderTests(DeckTestBase):
+    def test_folders_group_the_deck_list(self):
+        a = self.deck("Alpha", self.bolt)
+        self.deck("Beta", self.rock)
+        response = self.client.post(reverse("decks:settings", args=[a.pk]), {"name": "Alpha", "format": self.commander.pk, "folder": " Casual "})
+        self.assertEqual(response.status_code, 302)
+        a.refresh_from_db()
+        self.assertEqual(a.folder, "Casual")
+        page = self.client.get(reverse("decks:list"))
+        groups = [r["group"] for r in page.context["rows"]]
+        self.assertEqual(groups, ["Casual", self.commander.name])
+        sidebar = self.client.get(reverse("decks:view", args=[a.pk])).context["sidebar"]
+        self.assertEqual(list(sidebar), ["Casual", self.commander.name])

@@ -80,6 +80,8 @@ class Deck(models.Model):
         PAPER = "paper", "Paper"
         ARENA = "arena", "MTG Arena"
 
+    # Optional folder the deck list groups it under; decks without one group by format.
+    folder = models.CharField(max_length=80, blank=True)
     # Paper decks use the cards in binders; Arena decks use the Arena collection.
     platform = models.CharField(max_length=10, choices=Platform.choices, default=Platform.PAPER)
     target_bracket = models.PositiveSmallIntegerField(

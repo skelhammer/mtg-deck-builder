@@ -63,9 +63,10 @@ class AddCopyForm(forms.Form):
 class DeckForm(forms.ModelForm):
     class Meta:
         model = Deck
-        fields = ["name", "format", "platform", "target_bracket", "upgrade_budget", "per_card_cap", "notes"]
+        fields = ["name", "format", "platform", "folder", "target_bracket", "upgrade_budget", "per_card_cap", "notes"]
         labels = {
             "platform": "Played on",
+            "folder": "Folder (optional)",
             "target_bracket": "Target bracket (1–5, Commander)",
             "upgrade_budget": "Total upgrade budget ($)",
             "per_card_cap": "Max price per card ($)",
@@ -77,6 +78,7 @@ class DeckForm(forms.ModelForm):
         self.owner = owner
         self.fields["format"].queryset = FormatProfile.objects.all()
         self.fields["platform"].required = False
+        self.fields["folder"].widget.attrs.update({"list": "folder-names", "placeholder": "e.g. Casual, Testing, Retired"})
         if not self.instance.pk:
             self.fields["format"].initial = FormatProfile.objects.filter(slug="commander").first()
 

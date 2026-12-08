@@ -13,7 +13,7 @@ A self-hosted Commander deck builder that knows every Magic: The Gathering card,
 - **Image cache.** Card images are fetched once from Scryfall's CDN and served from disk after that.
 - **Collection import from ManaBox.** Upload a CSV export (whole collection or one binder) and see what will be added, changed or removed before anything is saved. Re-importing the same file never doubles anything; rows that don't match a card can be fixed by hand, and the fix is remembered.
 - **Binders become decks.** Tick which ManaBox binders are decks during import; re-importing updates them.
-- **Decks.** Create a deck, paste a list from MTG Arena / Moxfield / plain text, or build it card by card. Decks are grouped by type, with a text view for the table and an image view.
+- **Decks.** Create a deck, paste a list from MTG Arena / Moxfield / plain text, or build it card by card. Decks are grouped by type, with a text view for the table and an image view. Put decks in folders to group the deck list your way.
 - **MTG Arena too.** Import your Arena collection beside the paper one. Arena decks (Historic Brawl, Historic, Standard and more) show the wildcards left to craft by rarity.
 - **Value history.** What the collection and each paper deck were worth after every sync and import, as a chart with the change over 7 and 30 days.
 - **Export.** The collection (or one binder) as a ManaBox-style CSV that ManaBox and this app import, decks as text or CSV, and wish lists in the format stores' mass-entry boxes read.

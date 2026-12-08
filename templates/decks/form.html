@@ -7,6 +7,7 @@
 <form method="post" class="stack card-panel">
   {% csrf_token %}
   {{ form.as_div }}
+  <datalist id="folder-names">{% for n in folder_names %}<option value="{{ n }}">{% endfor %}</datalist>
   <div class="row"><button class="btn primary" type="submit">Save</button>{% if deck %} <a href="{% url 'decks:delete' deck.pk %}" class="danger">Delete deck</a>{% endif %}</div>
 </form>
 {% endblock %}

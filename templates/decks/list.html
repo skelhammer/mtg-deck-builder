@@ -11,7 +11,7 @@
 <p class="notice warn">{{ short|length }} card{{ short|length|pluralize }} {{ short|length|pluralize:"is,are" }} used in more decks than you own. <a href="{% url 'collection:warnings' %}">See which</a></p>
 {% endif %}
 {% if rows %}
-{% regroup rows by deck.format.name as by_format %}
+{% regroup rows by group as by_format %}
 {% for fmt in by_format %}
 <h2 class="fmt-title">{{ fmt.grouper }} · {{ fmt.list|length }}</h2>
 <ul class="decklist">
