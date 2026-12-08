@@ -6,7 +6,7 @@ from collections import OrderedDict
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -118,9 +118,13 @@ def folder_names(owner):
     return list(Deck.objects.filter(owner=owner).exclude(folder="").order_by("folder").values_list("folder", flat=True).distinct())
 
 
+# For sums across a deck's cards: the maybeboard doesn't count (joins skip DeckSlot.objects' filter).
+PLAYED = ~Q(slots__board=DeckSlot.Board.MAYBE)
+
+
 def deck_sidebar(owner):
     """Every deck of the owner, grouped by folder or format, with its commander colors and card count."""
-    decks = list(Deck.objects.filter(owner=owner).select_related("format").annotate(cards=Sum("slots__quantity")).order_by("name"))
+    decks = list(Deck.objects.filter(owner=owner).select_related("format").annotate(cards=Sum("slots__quantity", filter=PLAYED)).order_by("name"))
     identity = {}
     for deck_id, colors in DeckSlot.objects.filter(deck__owner=owner, board=DeckSlot.Board.COMMANDER).values_list(
         "deck_id", "card__color_identity"
@@ -169,7 +173,7 @@ def deck_list(request):
     decks = (
         Deck.objects.filter(owner=request.user)
         .select_related("format")
-        .annotate(cards=Sum("slots__quantity"), slot_count=Count("slots"))
+        .annotate(cards=Sum("slots__quantity", filter=PLAYED), slot_count=Count("slots", filter=PLAYED))
         .prefetch_related("slots__card__default_printing")
         .order_by("format__name", "name")
     )

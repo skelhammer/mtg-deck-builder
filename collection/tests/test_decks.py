@@ -648,3 +648,13 @@ class PlaytesterTests(DeckTestBase):
     def test_play_page_is_private(self):
         theirs = self.deck("Theirs", self.rock, user=self.other)
         self.assertEqual(self.client.get(reverse("decks:play", args=[theirs.pk])).status_code, 404)
+
+
+class MaybeboardCountTests(DeckTestBase):
+    def test_deck_list_counts_leave_out_the_maybeboard(self):
+        from collection.models import DeckSlot
+        deck = self.deck("Counted", self.bolt)
+        DeckSlot.objects.create(deck=deck, card=self.rock, board="maybe", quantity=5)
+        page = self.client.get(reverse("decks:list"))
+        self.assertContains(page, "1 cards")
+        self.assertNotContains(page, "6 cards")

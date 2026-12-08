@@ -17,7 +17,7 @@ from cards.models import Card, Printing
 from . import binders as binder_ops
 from . import decklist, importing, values
 from .forms import AddCopyForm, OwnedCopyForm, UploadForm
-from .models import Condition, Deck, Finish, FormatProfile, ImportBatch, OwnedCopy
+from .models import Condition, Deck, DeckSlot, Finish, FormatProfile, ImportBatch, OwnedCopy
 
 PAGE_SIZE = 100
 PREVIEW_LIMIT = 300
@@ -115,7 +115,7 @@ def collection_list(request):
     if params.get("foil"):
         qs = qs.exclude(finish=Finish.NONFOIL)
     if params.get("spare"):
-        qs = qs.exclude(printing__card__deck_slots__deck__owner=owner)
+        qs = qs.exclude(printing__card_id__in=DeckSlot.objects.filter(deck__owner=owner).values("card_id"))
     sort = params.get("sort") if params.get("sort") in SORTS else "name"
     qs = qs.order_by(*SORTS[sort])
 
