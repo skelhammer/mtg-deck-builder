@@ -9,6 +9,7 @@ urlpatterns = [
     path("new/", views.deck_new, name="new"),
     path("paste/", views.deck_paste, name="paste"),
     path("from-binder/", views.deck_from_binder, name="from_binder"),
+    path("compare/", views.deck_compare, name="compare"),
     path("<int:pk>/commander/", views.set_commander, name="set_commander"),
     path("<int:pk>/", views.deck_view, name="view"),
     path("<int:pk>/edit/", views.deck_edit, name="edit"),

@@ -509,3 +509,76 @@ def _save_pasted(owner, data, lines):
             slot.save(update_fields=["quantity"])
     return deck
 
+
+
+def deck_value(groups):
+    total = 0
+    for name, slots in groups.items():
+        if name == "Sideboard":
+            continue
+        for slot in slots:
+            price = slot.printing.price_for("foil" if getattr(slot, "foil", False) else "nonfoil") if slot.printing else None
+            total += (price or 0) * slot.quantity
+    return total
+
+
+def deck_summary(deck):
+    """Everything the compare screen shows for one deck."""
+    groups = grouped_slots(deck, ownership.slot_statuses(deck))
+    slots = [s for g in groups.values() for s in g]
+    checks = deck_check(deck, groups)
+    return {
+        "deck": deck,
+        "groups": groups,
+        "identity": deck_identity(deck),
+        "total": sum(s.quantity for s in slots if s.board != DeckSlot.Board.SIDEBOARD),
+        "charts": deck_charts(groups),
+        "mana": mana_check(deck, slots, deck_identity(deck)),
+        "value": deck_value(groups),
+        "missing": sum(1 for s in slots if s.state and s.state.status == "missing"),
+        "names": {s.card.name: s for s in slots if s.board != DeckSlot.Board.SIDEBOARD},
+        **checks,
+    }
+
+
+def deck_compare(request):
+    """Two decks side by side: legality, bracket, curve, jobs, mana, value, and the cards each has."""
+    decks = list(Deck.objects.filter(owner=request.user).select_related("format").order_by("name"))
+    by_pk = {d.pk: d for d in decks}
+
+    def pick(key):
+        try:
+            return by_pk.get(int(request.GET.get(key, "")))
+        except ValueError:
+            return None
+
+    a, b = pick("a"), pick("b")
+    context = {"decks": decks, "a": a, "b": b}
+    if a and b:
+        left, right = deck_summary(a), deck_summary(b)
+        rows = []
+        for i, job in enumerate(left["jobs"] + left["answers"]):
+            other = (right["jobs"] + right["answers"])[i]
+            label = BY_KEY[job["key"]].label if job["key"] in BY_KEY else job["label"]
+            rows.append({"label": label, "a": job["count"], "b": other["count"], "low": job["low"], "high": job["high"]})
+        types = sorted({t["type"] for t in left["types"] + right["types"]}, key=TYPE_ORDER.index)
+        type_counts = lambda side: {t["type"]: t["count"] for t in side["types"]}
+        ta, tb = type_counts(left), type_counts(right)
+        names_a, names_b = set(left["names"]), set(right["names"])
+        top = max(max(b_["count"] for b_ in left["charts"]["bars"]), max(b_["count"] for b_ in right["charts"]["bars"])) or 1
+        curve = [
+            {"label": x["label"], "a": x["count"], "b": y["count"],
+             "ha": max(2, round(x["count"] / top * 56)), "hb": max(2, round(y["count"] / top * 56))}
+            for x, y in zip(left["charts"]["bars"], right["charts"]["bars"])
+        ]
+        context.update({
+            "left": left,
+            "right": right,
+            "jobs": rows,
+            "types": [{"type": t, "a": ta.get(t, 0), "b": tb.get(t, 0)} for t in types],
+            "curve": curve,
+            "only_a": sorted((left["names"][n] for n in names_a - names_b), key=lambda s: s.card.name),
+            "only_b": sorted((right["names"][n] for n in names_b - names_a), key=lambda s: s.card.name),
+            "both": sorted((left["names"][n] for n in names_a & names_b), key=lambda s: s.card.name),
+        })
+    return render(request, "decks/compare.html", context)

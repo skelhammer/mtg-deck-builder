@@ -839,3 +839,19 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .jfind { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 4px; opacity: 0; transition: opacity var(--t); }
 .job:hover .jfind, .job:focus-within .jfind, .job.hlpin .jfind { opacity: 1; }
 @media (hover: none) { .jfind { opacity: 1; } }
+
+/* Compare decks */
+.cmpbar { align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.cmpbar select { width: auto; min-width: 200px; }
+.cmp { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: var(--r); box-shadow: var(--sh1); overflow: hidden; }
+.cmp th, .cmp td { padding: 9px 14px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.cmp thead th { border-top: 0; font-size: 16px; }
+.cmp thead .pips { display: inline-flex; margin-left: 8px; vertical-align: middle; }
+.cmp tbody th { color: var(--muted); font-weight: 600; width: 26%; font-size: 13.5px; }
+.cmp td { width: 37%; }
+.cmp td.more { color: var(--gold); font-weight: 700; }
+.cmp tr.sect th { color: var(--text); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; padding-top: 16px; background: var(--panel2); }
+.cmp .curve { height: 80px; }
+.cmpcards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 20px; }
+.plain { list-style: none; padding: 0; margin: 0; columns: 1; font-size: 14px; }
+.plain li { padding: 3px 0; }

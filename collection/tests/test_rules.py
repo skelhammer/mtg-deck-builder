@@ -159,3 +159,21 @@ class FindByJobTests(DeckTestBase):
         self.assertEqual(sorted(c.name for c in response.context["page"]), ["Day Side // Night Side", "Test Rock"])
         deck = self.deck("Links", self.bolt)
         self.assertContains(self.client.get(reverse("decks:view", args=[deck.pk])), "?role=ramp&format=commander&amp;not_in=")
+
+
+class CompareTests(DeckTestBase):
+    def test_compare_two_decks(self):
+        a = self.deck("Alpha deck", self.bolt, self.rock)
+        b = self.deck("Beta deck", self.rock)
+        response = self.client.get(reverse("decks:compare"), {"a": a.pk, "b": b.pk})
+        self.assertEqual([s.card.name for s in response.context["only_a"]], ["Test Bolt"])
+        self.assertEqual([s.card.name for s in response.context["both"]], ["Test Rock"])
+        self.assertEqual(response.context["only_b"], [])
+        self.assertContains(response, "Average mana value")
+
+    def test_compare_only_your_decks(self):
+        mine = self.deck("Mine", self.bolt)
+        theirs = self.deck("Theirs", self.bolt, user=self.other)
+        response = self.client.get(reverse("decks:compare"), {"a": mine.pk, "b": theirs.pk})
+        self.assertIsNone(response.context["b"])
+        self.assertNotContains(response, "Theirs")
