@@ -138,6 +138,8 @@ class DeckSlot(models.Model):
     is_proxy = models.BooleanField(default=False)
     # A banned or not-legal card the playgroup allows anyway: kept, shown as allowed, not as a problem.
     house_rule = models.BooleanField(default=False)
+    # Played as a foil (a precon's foil commander, say); shown with the foil look.
+    finish = models.CharField(max_length=10, choices=Finish.choices, default=Finish.NONFOIL)
 
     class Meta:
         constraints = [

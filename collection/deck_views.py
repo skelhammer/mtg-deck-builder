@@ -229,15 +229,24 @@ def deck_delete(request, pk):
     return render(request, "decks/delete.html", {"deck": deck})
 
 
-def binder_foils(deck):
-    """Card ids the deck's binder holds a foil or etched copy of."""
-    if not deck.source_binder:
-        return set()
-    return set(
-        OwnedCopy.objects.filter(owner=deck.owner, location=deck.source_binder)
-        .exclude(finish=Finish.NONFOIL)
-        .values_list("printing__card_id", flat=True)
-    )
+def deck_foils(deck):
+    """Card id -> "foil" or "etched" for deck cards to show as foils: the deck's binder holds a foil
+    copy, or (a deck without a binder) every copy you own is one."""
+    copies = OwnedCopy.objects.filter(owner=deck.owner, printing__card_id__in=deck.slots.values("card_id"))
+    if deck.source_binder:
+        copies = copies.filter(location=deck.source_binder)
+    finishes = {}
+    for card_id, finish in copies.values_list("printing__card_id", "finish"):
+        finishes.setdefault(card_id, set()).add(finish)
+    out = {}
+    for card_id, found in finishes.items():
+        if Finish.NONFOIL in found and not deck.source_binder:
+            continue
+        if Finish.FOIL in found:
+            out[card_id] = "foil"
+        elif Finish.ETCHED in found:
+            out[card_id] = "etched"
+    return out
 
 
 def commander_choices(deck, groups):
@@ -314,10 +323,10 @@ def deck_view(request, pk):
     deck = _get_deck(request, pk)
     statuses = ownership.slot_statuses(deck)
     groups = grouped_slots(deck, statuses)
-    foils = binder_foils(deck)
+    foils = deck_foils(deck)
     for slots in groups.values():
         for slot in slots:
-            slot.foil = slot.card_id in foils
+            slot.foil = slot.finish if slot.finish != Finish.NONFOIL else foils.get(slot.card_id, "")
     counts = {k: sum(s.quantity for s in v) for k, v in groups.items()}
     states = [s.status for s in statuses.values()]
     checks = deck_check(deck, groups)

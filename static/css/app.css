@@ -544,10 +544,6 @@ form.cancel { text-align: right; margin-top: 6px; }
 .cmdopt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgba(0,0,0,.8)); }
 .cmdopt span { position: absolute; left: 8px; right: 8px; bottom: 6px; z-index: 2; font: 600 12.5px/1.2 var(--sans); text-align: left; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 .cmdopt:hover, .cmdopt:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--gold), var(--sh2); }
-.pcard.foil .pimg { position: relative; }
-.pcard.foil .pimg::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: color-dodge; opacity: .38;
-  background: linear-gradient(125deg, transparent 20%, #ff6ec7 32%, #ffd36e 42%, #6effa8 52%, #6ec8ff 62%, transparent 75%); background-size: 250% 250%; background-position: 30% 30%; transition: background-position .6s var(--ease); }
-.pcard.foil:hover .pimg::after { background-position: 80% 80%; }
 
 /* ---------- sample hand ---------- */
 .handbar { margin-bottom: 14px; }
@@ -607,26 +603,47 @@ form.cancel { text-align: right; margin-top: 6px; }
 .pcard[data-c="W"] { --glow: var(--W); } .pcard[data-c="U"] { --glow: var(--U); } .pcard[data-c="B"] { --glow: #9a7fd1; }
 .pcard[data-c="R"] { --glow: var(--R); } .pcard[data-c="G"] { --glow: var(--G); }
 .pcard .pimg { transition: transform .28s var(--ease), box-shadow .28s; }
+.deck-mode-grid .dc-pic { position: relative; transition: transform .35s var(--ease); }
+.deck-mode-grid .dc-pic.tilting { transform: perspective(800px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .08s linear; }
 .pcard .pimg.tilting { transition: transform .08s linear, box-shadow .28s; }
 .cardgrid li > a { display: block; position: relative; border-radius: 4.75% / 3.5%; transition: transform .35s var(--ease); }
 .cardgrid li > a.tilting { transform: perspective(800px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .08s linear; }
 .mimg .tilt { position: relative; display: block; border-radius: 4.75% / 3.5%; transition: transform .5s var(--ease); }
 .mimg .tilt.tilting { transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.02); transition: transform .08s linear; }
-:is(.pimg, .cardgrid li > a, .mimg .tilt)::before {
+:is(.pimg, .cardgrid li > a, .mimg .tilt, .dc-pic)::before {
   content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s;
   background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.42), rgba(255,255,255,.1) 28%, transparent 58%);
   mix-blend-mode: overlay;
 }
-:is(.pimg, .cardgrid li > a, .mimg .tilt).tilting::before { opacity: 1; }
+:is(.pimg, .cardgrid li > a, .mimg .tilt, .dc-pic).tilting::before { opacity: 1; }
 
-/* foils: a rainbow sheen that drifts on its own and follows the pointer */
-@keyframes foil-drift { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
-.pcard.foil .pimg::after, .cardgrid li.foil > a::after {
-  content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; mix-blend-mode: color-dodge; opacity: .32;
-  background: linear-gradient(125deg, transparent 15%, #ff6ec7 30%, #ffd36e 40%, #6effa8 50%, #6ec8ff 60%, #b26eff 70%, transparent 85%);
-  background-size: 300% 300%; animation: foil-drift 5s ease-in-out infinite alternate;
+/* Foils: a holographic rainbow, a band of light and a fine glitter, laid over the picture.
+   The sheen drifts on its own and follows the pointer when the card tilts. Etched foils get a
+   silvery metal sheen instead. Any picture box with .foilfx gets it. */
+@property --fx { syntax: "<percentage>"; inherits: false; initial-value: 50%; }
+@property --fy { syntax: "<percentage>"; inherits: false; initial-value: 50%; }
+@keyframes foil-drift { 0% { --fx: 0%; --fy: 15%; } 50% { --fx: 60%; --fy: 85%; } 100% { --fx: 100%; --fy: 40%; } }
+:where(.foilfx) { position: relative; isolation: isolate; }
+.foilfx::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .8 0 0 0 0 .8 0 0 0 11 -6.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(118deg, transparent 30%, rgba(255,255,255,.5) 46%, rgba(255,255,255,.65) 50%, rgba(255,255,255,.5) 54%, transparent 70%),
+    repeating-linear-gradient(118deg, #ff5fa2 0%, #ffb35c 4%, #f7f06a 8%, #6cf2a4 12%, #5cc8ff 16%, #8f7bff 20%, #ff5fa2 24%);
+  background-size: 120px 120px, 300% 300%, 400% 400%;
+  background-position: 0 0, var(--fx) var(--fy), calc(100% - var(--fx)) var(--fy);
+  mix-blend-mode: color-dodge; opacity: .34;
+  animation: foil-drift 7s ease-in-out infinite alternate;
 }
-.pcard.foil .pimg.tilting::after, .cardgrid li.foil > a.tilting::after { animation: none; background-position: var(--mx) var(--my); opacity: .5; transition: background-position .1s linear; }
+.foilfx > img { filter: saturate(1.12) contrast(1.04); }
+.foilfx.etched::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .8 0 0 0 0 .8 0 0 0 11 -6.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(118deg, transparent 30%, rgba(255,255,255,.6) 48%, rgba(255,255,255,.6) 52%, transparent 70%),
+    repeating-linear-gradient(118deg, #e9e4da 0%, #9aa3ad 6%, #f7f3ea 11%, #b7ad9c 17%, #e9e4da 24%);
+  mix-blend-mode: overlay; opacity: .55;
+}
+.foilfx.tilting::after, .tilting > .foilfx::after { animation: none; --fx: var(--mx); --fy: var(--my); opacity: .48; }
+.foilfx.etched.tilting::after, .tilting > .foilfx.etched::after { opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .foilfx::after { animation: none; } }
 
 /* art tiles: slow zoom on hover and a sweep of light */
 .deckcard, .binder { --rx: 0deg; --ry: 0deg; }
@@ -1297,3 +1314,5 @@ main:has(.dlgroup):not(:has(.decklist > li:not(.findoff))) .dnone { display: blo
   .editing.deck-mode-grid .dc-edit .stepper button, .editing.deck-mode-grid .dc-rm { width: 24px; height: 24px; }
   .editing.deck-mode-grid .dc-edit .stepper b { min-width: 18px; }
 }
+.foiltoggle { border: 0; cursor: pointer; font: inherit; font-size: 12px; }
+.foiltoggle[aria-pressed="true"] { background: linear-gradient(90deg, #ffd6e7, #cfe8ff, #d7f7dc); color: #222; box-shadow: none; }

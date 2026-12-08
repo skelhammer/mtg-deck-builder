@@ -149,5 +149,12 @@ class AddSlotForm(forms.Form):
 class SlotForm(forms.ModelForm):
     class Meta:
         model = DeckSlot
-        fields = ["quantity", "board", "is_proxy", "house_rule"]
+        fields = ["quantity", "board", "is_proxy", "house_rule", "finish"]
         labels = {"is_proxy": "Proxy", "house_rule": "House rule"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["finish"].required = False  # left out: keep the card as it was
+
+    def clean_finish(self):
+        return self.cleaned_data.get("finish") or self.instance.finish or "nonfoil"

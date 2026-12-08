@@ -9,7 +9,8 @@
     {% if not heading %}<div class="mhead"><h3>{{ card.name }}</h3>{% if faces|length == 1 %}<span class="cost">{{ card.mana_cost|mana }}</span>{% endif %}</div>{% endif %}
     <div class="mtags">
       {% if printing %}<span class="rbadge {{ printing.rarity }}">{{ printing.get_rarity_display }}</span>
-      <span class="chip" title="{{ printing.set_name }}">{{ printing.set_code|upper }}{% if printing.released_at %} · {{ printing.released_at|date:"Y" }}{% endif %}</span>{% endif %}
+      <span class="chip" title="{{ printing.set_name }}">{{ printing.set_code|upper }}{% if printing.released_at %} · {{ printing.released_at|date:"Y" }}{% endif %}</span>
+      {% if image_count %}{% if "foil" in printing.finishes %}<button type="button" class="chip foiltoggle" data-foil-toggle="foil" aria-pressed="false" title="See this card as a foil">✦ Foil</button>{% elif "etched" in printing.finishes %}<button type="button" class="chip foiltoggle" data-foil-toggle="etched" aria-pressed="false" title="See this card as an etched foil">✦ Etched</button>{% endif %}{% endif %}{% endif %}
       {% if owned_total %}<span class="badge own">you own {{ owned_total }}</span>{% else %}<span class="badge">not owned</span>{% endif %}
       {% if cheapest is not None %}<span class="chip" title="Cheapest retail price of any printing">from {{ cheapest|usd }}</span>{% endif %}
       {% if card.is_game_changer %}<span class="badge gc" title="On the Commander Game Changers list">Game Changer</span>{% endif %}

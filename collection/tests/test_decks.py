@@ -553,3 +553,16 @@ class DeckEditInPlaceTests(DeckTestBase):
         page = self.client.get(reverse("decks:list"))
         self.assertContains(page, "Search decks")
         self.assertContains(page, 'data-find="alpha ')
+
+
+class DeckFoilTests(DeckTestBase):
+    def test_a_deck_card_marked_foil_shows_the_foil_look(self):
+        deck = self.deck("Shiny", self.bolt)
+        slot = deck.slots.get()
+        page = self.client.get(reverse("decks:view", args=[deck.pk]))
+        self.assertNotContains(page, "foilfx")
+        slot.finish = "etched"
+        slot.save()
+        page = self.client.get(reverse("decks:view", args=[deck.pk]))
+        self.assertContains(page, 'data-foil="etched"')
+        self.assertContains(page, "foilfx etched")

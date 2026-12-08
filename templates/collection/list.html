@@ -135,7 +135,7 @@
 <ul class="cardgrid">
   {% for c in page %}{% url 'cards:detail' c.printing.card_id as detail_url %}
   <li{% if c.finish != "nonfoil" %} class="foil"{% endif %}>
-    <a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" title="{{ c.printing.card.name }}">
+    <a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" title="{{ c.printing.card.name }}"{% if c.finish != "nonfoil" %} class="foilfx{% if c.finish == 'etched' %} etched{% endif %}" data-foil="{{ c.finish }}"{% endif %}>
       {% if c.printing.images %}{% card_img c.printing "normal" 0 as src %}<img src="{{ src }}" alt="{{ c.printing.card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ c.printing.card.name }}</span>{% endif %}
     </a>
     {% if c.quantity > 1 %}<b class="pqty">×{{ c.quantity }}</b>{% endif %}
@@ -155,7 +155,7 @@
   {% for c in page %}
     <tr>
       <td class="sel"><input type="checkbox" name="copy" value="{{ c.pk }}" form="bulk" aria-label="Select {{ c.printing.card.name }}"></td>
-      <td>{% url 'cards:detail' c.printing.card_id as detail_url %}<a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" data-name="{{ c.printing.card.name }}"{% if c.printing.images %} data-img="{% card_img c.printing 'normal' 0 %}"{% endif %}>{{ c.printing.card.name }}</a>{% if c.finish != "nonfoil" %} <span class="badge foil">{{ c.get_finish_display }}</span>{% endif %}{% if c.language != "en" %} <span class="badge">{{ c.language|upper }}</span>{% endif %}</td>
+      <td>{% url 'cards:detail' c.printing.card_id as detail_url %}<a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" data-name="{{ c.printing.card.name }}"{% if c.finish != "nonfoil" %} data-foil="{{ c.finish }}"{% endif %}{% if c.printing.images %} data-img="{% card_img c.printing 'normal' 0 %}"{% endif %}>{{ c.printing.card.name }}</a>{% if c.finish != "nonfoil" %} <span class="badge foil">{{ c.get_finish_display }}</span>{% endif %}{% if c.language != "en" %} <span class="badge">{{ c.language|upper }}</span>{% endif %}</td>
       <td class="num">
         <form method="post" action="{% url 'collection:copy_step' c.pk %}" class="stepper" data-live>{% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
           <button type="submit" name="delta" value="-1" aria-label="One fewer {{ c.printing.card.name }}">−</button><b>{{ c.quantity }}</b><button type="submit" name="delta" value="1" aria-label="One more {{ c.printing.card.name }}">+</button>

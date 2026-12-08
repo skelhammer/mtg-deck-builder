@@ -42,7 +42,7 @@
 
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
-  const TILT = ".pimg, .cardgrid li > a, .mimg .tilt, .deckcard, .binder, .cmdopt";
+  const TILT = ".pimg, .cardgrid li > a, .mimg .tilt, .deck-mode-grid .dc-pic, .deckcard, .binder, .cmdopt";
   let tiltEl = null, tiltEvent = null, tiltFrame = 0;
   function untilt(el) {
     el.classList.remove("tilting");
@@ -91,6 +91,9 @@
     const url = row.dataset.img;
     if (!peek || !url || row.closest(".deck-mode-grid, .deck-mode-stack")) return;
     const tok = ++token;
+    const foil = foilOf(row);
+    peek.classList.toggle("foilfx", !!foil);
+    peek.classList.toggle("etched", foil === "etched");
     const place = () => {
       if (tok !== token) return;
       let img = peek.querySelector("img");
@@ -137,7 +140,19 @@
     clearTimeout(prefetchTimer);
     if (el) prefetchTimer = setTimeout(() => getPanel(el.dataset.panel).catch(() => {}), 110);
   });
-  async function openCard(url) {
+  /* Foil look: a card shown from a foil copy (data-foil="foil" or "etched", or a deck's foil card). */
+  const foilOf = el => (el && (el.dataset.foil || (el.matches(".dc.foil") ? "foil" : ""))) || "";
+  function setFoil(card, finish) {
+    $$(".mimg .tilt", card).forEach(t => { t.classList.toggle("foilfx", !!finish); t.classList.toggle("etched", finish === "etched"); });
+    $$("[data-foil-toggle]", card).forEach(b => b.setAttribute("aria-pressed", String(!!finish)));
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-foil-toggle]");
+    if (!b) return;
+    const card = b.closest(".mcard"), on = b.getAttribute("aria-pressed") !== "true";
+    setFoil(card, on ? b.dataset.foilToggle : "");
+  });
+  async function openCard(url, foil) {
     if (!modal) return false;
     const slot = $(".mslot", modal);
     slot.innerHTML = '<p class="status"><span class="spinner"></span> Loading…</p>';
@@ -145,6 +160,7 @@
     document.body.style.overflow = "hidden";
     try {
       slot.innerHTML = await getPanel(url);
+      if (foil) setFoil(slot, foil);
     } catch (e) {
       slot.innerHTML = '<p class="errbox">Could not load this card. <a href="' + url.replace(/panel\/$/, "") + '">Open its page</a>.</p>';
     }
@@ -166,7 +182,7 @@
     $('[data-modal-step="1"]', nav).disabled = i === browse.list.length - 1;
     browse.slot = slotOf(browse.list[i]);
     fillDeckBar(browse.list[i]);
-    openCard(browse.list[i].dataset.panel);
+    openCard(browse.list[i].dataset.panel, foilOf(browse.list[i]));
   }
   const slotOf = card => { const w = card.closest(".dcw"); return w ? w.dataset.slot : null; };
   /* In the pop-up, a deck card gets its count and a remove button (when the deck is unlocked). */
@@ -242,7 +258,7 @@
         if (!(el.matches(".dc") && browseFrom(el))) {
           browse = null;
           if (modal) { $(".mnav", modal).hidden = true; fillDeckBar(null); }
-          openCard(el.dataset.panel);
+          openCard(el.dataset.panel, foilOf(el));
         }
       });
       if (el.classList.contains("pcard")) return;
