@@ -172,6 +172,7 @@ def printing_from_json(data, as_of):
         rarity=data.get("rarity", ""),
         released_at=_date(data.get("released_at")),
         finishes=list(data.get("finishes", [])),
+        artist=(data.get("artist") or "")[:200],
         promo=bool(data.get("promo")),
         images=[{s: img[s] for s in IMAGE_SIZES if img.get(s)} for img in image_sets],
         price_retail=_decimal(prices.get("usd")),

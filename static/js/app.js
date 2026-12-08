@@ -540,11 +540,62 @@
       run();
     }
 
-    const find = $("#deckFind");
-    if (find) find.addEventListener("input", () => {
-      const q = find.value.trim().toLowerCase();
-      $$("[data-card]", deck).forEach(el => el.classList.toggle("findoff", !!q && !el.dataset.find.includes(q)));
-      $$(".dgroup", deck).forEach(g => g.classList.toggle("findoff", !!q && !$$("[data-card]:not(.findoff)", g).length));
+    /* Find box and filters: a card shows when it matches the box and every filter set. */
+    const find = $("#deckFind"), filters = $(".dfilters", deck), fToggle = $("[data-filters-toggle]", deck);
+    const num = v => (v === "" || v == null ? null : +v);
+    const applyFilters = () => {
+      const q = find ? find.value.trim().toLowerCase() : "";
+      const f = filters ? new FormData(filters) : new FormData();
+      const get = k => (f.get(k) || "").toString().trim().toLowerCase();
+      const colors = f.getAll("color");
+      const want = {
+        type: get("type"), text: get("text"), rarity: get("rarity"), set: get("set"), artist: get("artist"),
+        tag: (f.get("tag") || "").toString(), own: get("own"),
+        mvmin: num(get("mvmin")), mvmax: num(get("mvmax")), pmin: num(get("pmin")), pmax: num(get("pmax")),
+      };
+      const active = Object.values(want).filter(v => v !== "" && v !== null).length + (colors.length ? 1 : 0);
+      const ok = el => {
+        const d = el.dataset;
+        if (q && !d.find.includes(q)) return false;
+        if (want.type && !(d.tl || "").includes(want.type)) return false;
+        if (want.text && !(d.text || "").includes(want.text)) return false;
+        if (want.rarity && d.r !== want.rarity) return false;
+        if (want.set && (d.set || "") !== want.set) return false;
+        if (want.artist && !(d.artist || "").includes(want.artist)) return false;
+        if (want.tag && !(d.tg || "").split("|").includes(want.tag)) return false;
+        if (want.own && !el.classList.contains("st-" + want.own)) return false;
+        const mv = +d.mvn || 0, price = d.price === undefined ? null : +d.price;
+        if (want.mvmin !== null && mv < want.mvmin) return false;
+        if (want.mvmax !== null && mv > want.mvmax) return false;
+        if (want.pmin !== null && (price === null || price < want.pmin)) return false;
+        if (want.pmax !== null && (price === null || price > want.pmax)) return false;
+        if (colors.length) {
+          const cc = d.cc || "";
+          if (!colors.some(c => c === "C" ? !cc && d.mv !== "land" : cc.includes(c))) return false;
+        }
+        return true;
+      };
+      let shown = 0;
+      $$("[data-card]", deck).forEach(el => { const on = ok(el); el.classList.toggle("findoff", !on); if (on) shown += +el.dataset.q || 1; });
+      $$(".dgroup", deck).forEach(g => g.classList.toggle("findoff", !$$("[data-card]:not(.findoff)", g).length));
+      if (fToggle) {
+        const b = $("[data-fcount]", fToggle);
+        b.hidden = !active; b.textContent = active;
+        fToggle.classList.toggle("on", !!active);
+      }
+      if (filters) $("[data-fsummary]", filters).textContent = active || q ? `${shown} card${shown === 1 ? "" : "s"} match` : "";
+    };
+    if (find) find.addEventListener("input", applyFilters);
+    if (filters) {
+      filters.addEventListener("input", applyFilters);
+      filters.addEventListener("change", applyFilters);
+      filters.addEventListener("reset", () => setTimeout(applyFilters));
+    }
+    if (fToggle) fToggle.addEventListener("click", () => {
+      const open = filters.hidden;
+      filters.hidden = !open;
+      fToggle.setAttribute("aria-expanded", String(open));
+      if (open) { const first = $("select, input", filters); if (first && matchMedia("(hover: hover)").matches) first.focus({ preventScroll: true }); }
     });
 
     $$("[data-copy]", deck).forEach(b => b.addEventListener("click", () => {

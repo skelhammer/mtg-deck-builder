@@ -623,3 +623,14 @@ class TagsMaybeSelectTests(DeckTestBase):
 def DeckSlot_all(deck):
     from collection.models import DeckSlot
     return DeckSlot.all_objects.filter(deck=deck)
+
+
+class DeckFilterDataTests(DeckTestBase):
+    def test_cards_carry_what_the_filters_need(self):
+        deck = self.deck("Filters", self.bolt)
+        page = self.client.get(reverse("decks:view", args=[deck.pk]))
+        self.assertContains(page, "data-filters-toggle")
+        self.assertContains(page, 'data-tl="')
+        self.assertContains(page, 'data-text="')
+        self.assertContains(page, 'data-mvn="')
+        self.assertContains(page, 'data-artist="')

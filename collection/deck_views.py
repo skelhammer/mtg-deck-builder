@@ -376,6 +376,7 @@ def deck_view(request, pk):
             "sidebar": deck_sidebar(request.user),
             "commander_choices": commander_choices(deck, groups),
             "rarities": ["common", "uncommon", "rare", "mythic"],
+            "filter_types": ["Creature", "Planeswalker", "Instant", "Sorcery", "Artifact", "Enchantment", "Land", "Battle", "Legendary"],
             **checks,
             "mana": mana,
             "grade": deck_grade(deck, checks["check"], checks["jobs"], checks["answers"], mana),

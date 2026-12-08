@@ -94,6 +94,7 @@ class Printing(models.Model):
     rarity = models.CharField(max_length=10, choices=Rarity.choices)
     released_at = models.DateField(null=True, blank=True)
     finishes = ArrayField(models.CharField(max_length=10), default=list, blank=True)
+    artist = models.CharField(max_length=200, blank=True)
     promo = models.BooleanField(default=False)
     # Image URLs per face: [{"small": ..., "normal": ..., "large": ...}, ...]
     images = models.JSONField(default=list, blank=True)

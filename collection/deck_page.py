@@ -41,6 +41,8 @@ def prepare(s):
     s.price = unit_price(s)
     s.line_price = (s.price or 0) * s.quantity
     s.ck = "L" if s.is_land else color_key(s.card)
+    card = s.card
+    s.ftext = (card.oracle_text or " ".join(f.get("oracle_text", "") for f in card.card_faces or ())).lower()
     return s
 
 

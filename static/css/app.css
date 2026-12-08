@@ -1379,3 +1379,33 @@ main:has(.dlgroup):not(:has(.decklist > li:not(.findoff))) .dnone { display: blo
   .selbar .selacts { order: 3; }
   .selbar .selacts input { order: 3; }
 }
+
+/* Deck filters */
+.fbtn { flex: none; }
+.fbtn.on { box-shadow: 0 0 0 1.5px var(--gold); }
+.fbtn b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; border-radius: 999px; background: var(--gold); color: var(--on-gold); font-size: 11px; }
+.fbtn b[hidden] { display: none; }
+.dfilters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; margin: 12px 0 0; padding: 14px; border-radius: 14px; background: var(--bg2); box-shadow: 0 0 0 1px var(--line); }
+.dfilters[hidden] { display: none; }
+.dfilters label, .dfilters fieldset { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.dfilters .wide { grid-column: span 2; }
+.dfilters fieldset { border: 0; padding: 0; }
+.dfilters legend { padding: 0; margin-bottom: 4px; }
+.dfilters .range { display: flex; align-items: center; gap: 6px; }
+.dfilters .range input { min-width: 0; }
+.fcolors { display: flex; gap: 6px; }
+.fcolors label { flex-direction: row; align-items: center; gap: 3px; cursor: pointer; }
+.fcolors .dot-pip { width: 16px; height: 16px; }
+.fcolors label[title="C"] .dot-pip { background: #b9b4ad !important; }
+.factions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; font-size: 13px; color: var(--muted); }
+@media (max-width: 720px) {
+  .dfilters { grid-template-columns: 1fr 1fr; }
+  .dfilters .wide { grid-column: 1 / -1; }
+}
+.fcolors { flex-wrap: wrap; }
+.fcolors label { position: relative; }
+.fcolors input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.fcolors .dot-pip { width: 24px; height: 24px; opacity: .4; transition: opacity var(--t), box-shadow var(--t); }
+.fcolors label:has(input:checked) .dot-pip { opacity: 1; box-shadow: 0 0 0 2px var(--bg2), 0 0 0 4px var(--text); }
+.fcolors label:has(input:focus-visible) .dot-pip { outline: 2px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 720px) { .factions { padding-right: 64px; } }

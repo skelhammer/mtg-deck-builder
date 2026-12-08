@@ -126,6 +126,7 @@
       </form>
       <div class="dvbar">
         <input id="deckFind" type="search" placeholder="Find a card in this deck" aria-label="Find a card in this deck">
+        <button class="btn fbtn" type="button" data-filters-toggle aria-expanded="false" title="Filter by type, text, mana value, color, rarity, price, set, artist, tag or ownership">Filters <b data-fcount hidden></b></button>
         <div class="seg" role="group" aria-label="How to show the cards">
           <button type="button" data-mode="list" title="Pictures and prices in rows">List</button>
           <button type="button" data-mode="grid" title="Card pictures">Grid</button>
@@ -138,6 +139,19 @@
           <noscript><button class="btn sm" type="submit">Apply</button></noscript>
         </form>
       </div>
+      <form class="dfilters" hidden aria-label="Filter the deck's cards" onsubmit="return false">
+        <label>Type <select name="type"><option value="">Any</option>{% for t in filter_types %}<option value="{{ t|lower }}">{{ t }}</option>{% endfor %}</select></label>
+        <label class="wide">Rules text has <input type="search" name="text" placeholder="draw a card, flying…"></label>
+        <label>Mana value <span class="range"><input type="number" name="mvmin" min="0" placeholder="min" aria-label="Lowest mana value">–<input type="number" name="mvmax" min="0" placeholder="max" aria-label="Highest mana value"></span></label>
+        <fieldset><legend>Colors</legend><span class="fcolors">{% for c in "WUBRGC" %}<label title="{{ c }}"><input type="checkbox" name="color" value="{{ c }}">{{ c|pip }}</label>{% endfor %}</span></fieldset>
+        <label>Rarity <select name="rarity"><option value="">Any</option>{% for r in rarities %}<option value="{{ r }}">{{ r|capfirst }}</option>{% endfor %}</select></label>
+        {% if not deck.on_arena %}<label>Price, $ <span class="range"><input type="number" name="pmin" min="0" step="0.01" placeholder="min" aria-label="Lowest price">–<input type="number" name="pmax" min="0" step="0.01" placeholder="max" aria-label="Highest price"></span></label>{% endif %}
+        <label>Set <input type="search" name="set" placeholder="set code" maxlength="10"></label>
+        <label>Artist <input type="search" name="artist" placeholder="artist"></label>
+        {% if tags %}<label>Tag <select name="tag"><option value="">Any</option>{% for t, n in tags %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></label>{% endif %}
+        <label>Owned <select name="own"><option value="">Any</option><option value="owned">Owned</option><option value="missing">Not owned</option><option value="short">Short</option><option value="proxy">Proxies</option></select></label>
+        <p class="factions"><span data-fsummary></span><button class="btn sm" type="reset">Clear filters</button></p>
+      </form>
       <div class="hlbar" hidden><span>Showing <b data-hl-label></b></span><button class="btn sm" type="button" data-hl-clear>Show every card</button></div>
       <nav class="gjump" aria-label="Jump to a group">{% for g in shown %}<a href="#{{ g.anchor }}">{{ g.name }} <b>{{ g.count }}</b></a>{% endfor %}{% if maybe %}<a href="#{{ maybe.anchor }}">Maybeboard <b>{{ maybe.count }}</b></a>{% endif %}</nav>
       {% if group_by == "job" %}<p class="hint">A card that does more than one job shows in each of them.</p>{% elif group_by == "tag" %}<p class="hint">A card with more than one tag shows under each. Unlock the deck, then tap a card to tag it, or use Select to tag several.</p>{% endif %}
