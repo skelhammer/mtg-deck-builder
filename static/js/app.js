@@ -8,11 +8,12 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
   };
 
-  function toast(text) {
+  function toast(text, kind) {
+    $$(".toast").forEach(old => old.remove());
     const t = document.createElement("div");
-    t.className = "toast"; t.setAttribute("role", "status"); t.textContent = text;
+    t.className = "toast" + (kind ? " toast-" + kind : ""); t.setAttribute("role", "status"); t.textContent = text;
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 2200);
+    setTimeout(() => t.remove(), kind === "error" ? 4500 : 2600);
   }
 
   /* ---- motion: pictures fade in once loaded, lists rise in order, cards tilt toward the pointer ---- */
@@ -173,10 +174,142 @@
   bindCards(document);
 
   /* ---- filter boxes over a list (e.g. a card's printings) ---- */
-  $$("input[data-filter]").forEach(input => input.addEventListener("input", () => {
+  document.addEventListener("input", e => {
+    const input = e.target;
+    if (!input.matches || !input.matches("input[data-filter]")) return;
     const q = input.value.trim().toLowerCase();
     $$(input.dataset.filter).forEach(el => el.classList.toggle("findoff", !!q && !(el.dataset.find || "").includes(q)));
-  }));
+  });
+
+  /* ---- editing in place: forms marked data-live post in the background and swap in the new page ---- */
+  let liveBusy = false;
+  document.addEventListener("submit", async e => {
+    const form = e.target;
+    const ask = (e.submitter && e.submitter.dataset.confirm) || form.dataset.confirm;
+    if (ask && !confirm(ask)) { e.preventDefault(); return; }
+    if (!form.matches("form[data-live]") || !window.fetch || !window.DOMParser) return;
+    e.preventDefault();
+    if (liveBusy) return;
+    liveBusy = true;
+    const data = new FormData(form);
+    if (e.submitter && e.submitter.name) data.set(e.submitter.name, e.submitter.value);
+    const refocus = form.dataset.refocus, action = form.getAttribute("action");
+    form.classList.add("busy");
+    try {
+      const r = await fetch(form.action, { method: "POST", body: data, credentials: "same-origin" });
+      const doc = new DOMParser().parseFromString(await r.text(), "text/html");
+      const next = doc.querySelector("main"), cur = $("main");
+      if (!r.ok || !next || !cur) throw new Error(r.status);
+      $$(".messages li", next).forEach(li => toast(li.textContent.trim(), (li.className.match(/msg-(\w+)/) || [])[1]));
+      $$(".messages", next).forEach(m => m.remove());
+      $$("img", next).forEach(img => img.classList.add("in"));
+      next.dataset.static = "";
+      const samePage = new URL(r.url).pathname === location.pathname;
+      const y = scrollY;
+      cur.replaceWith(next);
+      document.title = doc.title;
+      if (r.url !== location.href) history.pushState(null, "", r.url);
+      scrollTo(0, samePage ? y : 0);
+      wire(next);
+      if (refocus) {
+        const again = [...$$("form", next)].find(f => f.getAttribute("action") === action);
+        const field = again && again.querySelector(`[name="${refocus}"]`);
+        if (field) field.focus({ preventScroll: true });
+      }
+    } catch (err) {
+      form.removeAttribute("data-live");
+      form.requestSubmit ? form.requestSubmit(e.submitter) : form.submit();  // fall back to a normal post
+    } finally {
+      liveBusy = false;
+      form.classList.remove("busy");
+    }
+  });
+  document.addEventListener("change", e => {
+    const el = e.target;
+    if (el.form && el.form.matches("[data-autosubmit]")) el.form.requestSubmit();
+    if (el.matches("select[data-newname]")) {
+      el.classList.toggle("isnew", el.value === "__new__");
+      if (el.value === "__new__") { const box = el.nextElementSibling; if (box) box.focus(); }
+    }
+    if (el.matches("[data-select-all]")) $$('input[name="copy"]').forEach(b => { b.checked = el.checked; });
+    if (el.matches('[data-select-all], input[name="copy"]')) countPicked();
+  });
+  function countPicked() {
+    const bar = $("[data-bulk-count]");
+    if (!bar) return;
+    const n = $$('input[name="copy"]:checked').length;
+    bar.textContent = n ? `${n} selected` : "Tick cards to move or remove them";
+    bar.closest(".bulkbar").classList.toggle("on", n > 0);
+  }
+
+  /* ---- card name box with suggestions (pictures, arrow keys, Enter) ---- */
+  let sugTimer = null, sugSeq = 0;
+  function sugRender(box, cards) {
+    const list = $(".suggest-list", box);
+    list.innerHTML = "";
+    cards.forEach(c => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "sopt"; b.setAttribute("role", "option");
+      b.dataset.id = c.id; b.dataset.name = c.name;
+      b.innerHTML = (c.img ? '<img alt="" width="34" height="47">' : "<i></i>") + "<span><b></b><small></small></span>";
+      if (c.img) b.querySelector("img").src = c.img;
+      b.querySelector("b").textContent = c.name;
+      b.querySelector("small").textContent = c.type;
+      list.appendChild(b);
+    });
+    list.hidden = !cards.length;
+    box.dataset.active = "-1";
+  }
+  function sugPick(box, opt) {
+    $("[data-suggest]", box).value = opt.dataset.name;
+    $('input[name="card"]', box).value = opt.dataset.id;
+    $(".suggest-list", box).hidden = true;
+  }
+  document.addEventListener("input", e => {
+    const input = e.target;
+    if (!input.matches || !input.matches("[data-suggest]")) return;
+    const box = input.closest(".suggest");
+    $('input[name="card"]', box).value = "";
+    clearTimeout(sugTimer);
+    const q = input.value.trim();
+    if (q.length < 2) { $(".suggest-list", box).hidden = true; return; }
+    const seq = ++sugSeq;
+    sugTimer = setTimeout(() => {
+      fetch(input.dataset.suggest + "?q=" + encodeURIComponent(q), { credentials: "same-origin" })
+        .then(r => r.json()).then(d => { if (seq === sugSeq) sugRender(box, d.cards || []); }).catch(() => {});
+    }, 110);
+  });
+  document.addEventListener("keydown", e => {
+    const input = e.target;
+    if (!input.matches || !input.matches("[data-suggest]")) return;
+    const box = input.closest(".suggest"), list = $(".suggest-list", box), opts = $$(".sopt", list);
+    if (list.hidden || !opts.length) return;
+    let i = +box.dataset.active;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      i = (i + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+    } else if (e.key === "Enter" && i >= 0) {
+      e.preventDefault(); sugPick(box, opts[i]); return;
+    } else if (e.key === "Escape") {
+      list.hidden = true; return;
+    } else return;
+    box.dataset.active = i;
+    opts.forEach((o, k) => o.classList.toggle("on", k === i));
+    opts[i].scrollIntoView({ block: "nearest" });
+  });
+  document.addEventListener("click", e => {
+    const opt = e.target.closest && e.target.closest(".sopt");
+    if (opt) { const box = opt.closest(".suggest"); sugPick(box, opt); $("[data-suggest]", box).focus(); return; }
+    $$(".suggest-list").forEach(l => { if (!l.closest(".suggest").contains(e.target)) l.hidden = true; });
+  });
+
+  window.addEventListener("popstate", () => location.reload());  // pages swapped in place have no history of their own
+
+  /* Set up what a freshly swapped-in part of the page needs. */
+  function wire(root) {
+    bindCards(root);
+    countPicked();
+  }
 
   /* ---- deck view ---- */
   const deck = $("#deckView");

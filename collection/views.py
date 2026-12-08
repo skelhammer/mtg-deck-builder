@@ -2,16 +2,20 @@
 
 from decimal import Decimal
 
+from urllib.parse import quote
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Case, DecimalField, ExpressionWrapper, F, Sum, When
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from cards.models import Card, Printing
 
-from . import importing
+from . import binders as binder_ops
+from . import decklist, importing
 from .forms import AddCopyForm, OwnedCopyForm, UploadForm
 from .models import Condition, Deck, Finish, FormatProfile, ImportBatch, OwnedCopy
 
@@ -137,6 +141,8 @@ def collection_list(request):
             "binders": binders,
             "ring": ring,
             "binder_deck": _binder_deck(owner, params.get("location", "")),
+            "binder_names": binder_ops.binder_names(owner),
+            "binder": params.get("location", ""),
             "formats": FormatProfile.objects.all(),
             "default_format": importing.default_format(),
             "totals": totals,
@@ -153,33 +159,181 @@ def collection_list(request):
 
 def copy_edit(request, pk):
     copy = get_object_or_404(OwnedCopy.objects.select_related("printing__card"), pk=pk, owner=request.user)
+    original = OwnedCopy.objects.get(pk=copy.pk)  # the form changes ``copy`` while validating
     form = OwnedCopyForm(request.POST or None, instance=copy)
     if request.method == "POST" and form.is_valid():
-        if form.cleaned_data["quantity"] == 0:
-            copy.delete()
-            messages.success(request, f"Removed {copy.printing.card.name} ({copy.printing.set_code.upper()}).")
-            return redirect("collection:list")
-        clash = (
-            OwnedCopy.objects.filter(
-                owner=request.user,
-                printing=copy.printing,
-                condition=form.cleaned_data["condition"],
-                finish=form.cleaned_data["finish"],
-                language=form.cleaned_data["language"],
-                location=form.cleaned_data["location"],
+        data = form.cleaned_data
+        name = original.printing.card.name
+        try:
+            result = binder_ops.update_copy(
+                original, printing_id=data["printing"].pk, quantity=data["quantity"], condition=data["condition"],
+                finish=data["finish"], language=data["language"], location=data["location"],
             )
-            .exclude(pk=copy.pk)
-            .first()
-        )
-        if clash:  # merge into the existing row instead of breaking the unique constraint
-            clash.quantity += form.cleaned_data["quantity"]
-            clash.save(update_fields=["quantity", "updated_at"])
-            copy.delete()
+        except binder_ops.BinderError as e:
+            messages.error(request, str(e))
         else:
-            form.save()
-        messages.success(request, f"Updated {copy.printing.card.name}.")
-        return redirect(request.POST.get("next") or "collection:list")
-    return render(request, "collection/copy_edit.html", {"copy": copy, "form": form, "next": request.GET.get("next", "")})
+            messages.success(request, f"Updated {name}." if result else f"Removed {name}.")
+            return _back(request)
+    return render(
+        request,
+        "collection/copy_edit.html",
+        {"copy": copy, "form": form, "next": request.GET.get("next", ""), "binder_names": binder_ops.binder_names(request.user)},
+    )
+
+
+def _back(request, fallback=None):
+    """Return to the page the form came from (a local path), else ``fallback`` or the collection."""
+    nxt = request.POST.get("next") or request.GET.get("next") or ""
+    if nxt.startswith("/") and not nxt.startswith("//"):
+        return redirect(nxt)
+    return redirect(fallback or "collection:list")
+
+
+def binder_url(name):
+    return f"{reverse('collection:list')}?location={quote(name or '-')}"
+
+
+def _location(value):
+    """The binder a form names: "-" is the cards in no binder."""
+    return "" if value == "-" else (value or "")
+
+
+@require_POST
+def binder_new(request):
+    try:
+        name = binder_ops.clean_name(request.POST.get("name"))
+    except binder_ops.BinderError as e:
+        messages.error(request, str(e))
+        return redirect("collection:list")
+    if not name:
+        messages.error(request, "Give the binder a name.")
+        return redirect("collection:list")
+    messages.info(request, f"New binder “{name}”. Add cards to it below, or move cards here from another binder.")
+    return redirect(binder_url(name))
+
+
+@require_POST
+def binder_rename(request):
+    old = _location(request.POST.get("binder"))
+    try:
+        binder_ops.rename_binder(request.user, old, request.POST.get("name", ""))
+        new = binder_ops.clean_name(request.POST.get("name"))
+    except binder_ops.BinderError as e:
+        messages.error(request, str(e))
+        return redirect(binder_url(old))
+    messages.success(request, f"Renamed to “{new}”.")
+    return redirect(binder_url(new))
+
+
+@require_POST
+def binder_delete(request):
+    name = _location(request.POST.get("binder"))
+    if request.POST.get("then") == "move":
+        target = _target(request)
+        if target is None or target == name:
+            messages.error(request, "Pick the binder the cards should move to.")
+            return redirect(binder_url(name))
+        n = binder_ops.delete_binder(request.user, name, move_to=target)
+        messages.success(request, f"Deleted the binder. Its {n} card{'s' if n != 1 else ''} moved to “{target or 'No binder'}”.")
+        return redirect(binder_url(target))
+    n = binder_ops.delete_binder(request.user, name)
+    messages.success(request, f"Deleted “{name or 'No binder'}” and its {n} card{'s' if n != 1 else ''}.")
+    return redirect("collection:list")
+
+
+def _target(request):
+    """The binder picked in a move form: an existing one, "-" for none, or a new name."""
+    value = request.POST.get("to", "")
+    if value == "__new__":
+        try:
+            name = binder_ops.clean_name(request.POST.get("to_new"))
+        except binder_ops.BinderError:
+            return None
+        return name or None
+    if not value:
+        return None
+    return _location(value)
+
+
+@require_POST
+def copies_bulk(request):
+    ids = [i for i in request.POST.getlist("copy") if i.isdigit()]
+    if not ids:
+        messages.error(request, "Tick the cards first.")
+        return _back(request)
+    if request.POST.get("action") == "remove":
+        n = binder_ops.remove_copies(request.user, ids)
+        messages.success(request, f"Removed {n} card{'s' if n != 1 else ''} from your collection.")
+        return _back(request)
+    target = _target(request)
+    if target is None:
+        messages.error(request, "Pick the binder to move them to.")
+        return _back(request)
+    try:
+        n = binder_ops.move_copies(request.user, ids, target)
+    except binder_ops.BinderError as e:
+        messages.error(request, str(e))
+        return _back(request)
+    messages.success(request, f"Moved {n} card{'s' if n != 1 else ''} to “{target or 'No binder'}”.")
+    return _back(request)
+
+
+@require_POST
+def copy_step(request, pk):
+    copy = get_object_or_404(OwnedCopy.objects.select_related("printing__card"), pk=pk, owner=request.user)
+    try:
+        delta = int(request.POST.get("delta", 0))
+    except ValueError:
+        delta = 0
+    name = copy.printing.card.name
+    if binder_ops.set_quantity(copy, copy.quantity + delta) is None:
+        messages.success(request, f"Removed {name}.")
+    return _back(request)
+
+
+@require_POST
+def binder_add(request):
+    """Add a card to a binder by name (or by the id the name box's suggestions fill in)."""
+    location = _location(request.POST.get("binder"))
+    try:
+        quantity = max(1, min(999, int(request.POST.get("quantity") or 1)))
+    except ValueError:
+        quantity = 1
+    card = None
+    if request.POST.get("card"):
+        card = Card.objects.filter(pk=request.POST["card"]).first() if _is_uuid(request.POST["card"]) else None
+    name = request.POST.get("name", "").strip()
+    if card is None and name:
+        item = decklist.match_decklist([decklist.ParsedLine(0, name, 1, name, "main")])[0]
+        if item.card_id:
+            card = Card.objects.get(pk=item.card_id)
+        else:
+            hint = f" Did you mean {', '.join(item.suggestions)}?" if item.suggestions else ""
+            messages.error(request, f"No card called “{name}”.{hint}")
+            return _back(request)
+    if card is None:
+        messages.error(request, "Type a card name.")
+        return _back(request)
+    printing = None
+    if request.POST.get("printing") and _is_uuid(request.POST["printing"]):
+        printing = card.printings.filter(pk=request.POST["printing"]).first()
+    if printing is None:
+        line = decklist.ParsedLine(0, card.name, 1, card.name, "main", card_id=str(card.pk))
+        chosen = decklist.preferred_printings(request.user, [line]).get(str(card.pk))
+        printing = Printing.objects.filter(pk=chosen).first() if chosen else None
+        printing = printing or card.default_printing or card.printings.first()
+    finish = Finish.FOIL if request.POST.get("foil") else Finish.NONFOIL
+    try:
+        binder_ops.add_copies(request.user, printing, quantity, location, finish=finish)
+    except binder_ops.BinderError as e:
+        messages.error(request, str(e))
+        return _back(request)
+    messages.success(request, f"Added {quantity}× {card.name}{' (foil)' if finish == Finish.FOIL else ''} to “{location or 'No binder'}”.")
+    return _back(request)
+
+
+def _is_uuid(value):
+    return bool(importing._UUID.match(str(value).lower()))
 
 
 @require_POST
@@ -323,6 +477,8 @@ def import_preview(request, pk):
             "row_count": len(batch.rows),
             "scope_full": importing.SCOPE_FULL,
             "scope_binders": importing.SCOPE_BINDERS,
+            "scope_new": importing.SCOPE_NEW,
+            "cutoff": importing.scan_cutoff(request.user) if importing.newest_scan(importing.rows_from_json(batch.rows)) else None,
         },
     )
 

@@ -5,12 +5,18 @@
 <p class="crumbs"><a href="{% url 'collection:import' %}">Import</a> ›</p>
 <h1>Preview: {{ batch.filename }}</h1>
 <p class="muted">{{ row_count }} row{{ row_count|pluralize }} read. Nothing is saved until you press <strong>Import</strong>.</p>
+{% if cutoff and plan.scope != scope_new %}<p class="notice warn">This file is treated as a full copy of your collection, so binders and cards you organized here will be changed back to match it. Choose “Only cards scanned since my last import” to keep your changes.</p>{% endif %}
 
 <form method="post" id="preview">
   {% csrf_token %}
   <section class="card-panel">
     <h2>What this file is</h2>
     <div class="stack">
+      {% if cutoff %}
+      <label class="check"><input type="radio" name="scope" value="{{ scope_new }}" {% if plan.scope == scope_new %}checked{% endif %}>
+        <span><strong>Only cards scanned since my last import</strong> ({{ cutoff|date:"M j, g:i A" }}): they're added; nothing you organized here is moved, lowered or removed{% if plan.scope == scope_new and plan.older %} · {{ plan.older }} older row{{ plan.older|pluralize }} skipped{% endif %}</span>
+      </label>
+      {% endif %}
       <label class="check"><input type="radio" name="scope" value="{{ scope_full }}" {% if plan.scope == scope_full %}checked{% endif %}> My whole collection: cards not in the file are removed</label>
       <label class="check"><input type="radio" name="scope" value="{{ scope_binders }}" {% if plan.scope == scope_binders %}checked{% endif %}>
         {% if batch.has_binders %}Only the binder{{ plan.binders|length|pluralize }} in it ({{ plan.binders|join:", " }}): other cards are left alone{% else %}One binder or box: other cards are left alone{% endif %}

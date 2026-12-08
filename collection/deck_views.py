@@ -346,6 +346,24 @@ def slot_add(request, pk):
 
 
 @require_POST
+def slot_step(request, pk, slot_pk):
+    """One more or one fewer copy of a deck card; at zero it leaves the deck."""
+    deck = _get_deck(request, pk)
+    slot = get_object_or_404(DeckSlot.objects.select_related("card"), pk=slot_pk, deck=deck)
+    try:
+        delta = int(request.POST.get("delta", 0))
+    except ValueError:
+        delta = 0
+    if slot.quantity + delta <= 0:
+        slot.delete()
+        messages.success(request, f"Removed {slot.card.name}.")
+    else:
+        slot.quantity += delta
+        slot.save(update_fields=["quantity"])
+    return redirect("decks:edit", pk=deck.pk)
+
+
+@require_POST
 def slot_update(request, pk, slot_pk):
     deck = _get_deck(request, pk)
     slot = get_object_or_404(DeckSlot, pk=slot_pk, deck=deck)

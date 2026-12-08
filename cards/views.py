@@ -13,6 +13,7 @@ from . import images
 from .models import COLORS, Card, CardTag, OracleTag, Printing, SyncLog
 from .search import CardSearchForm, popular_tags, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
+from .templatetags.mtg import card_img
 
 PAGE_SIZE = 60
 
@@ -148,16 +149,18 @@ def autocomplete(request):
     """Card names for the deck builder's name field: prefix matches first, then contains."""
     q = request.GET.get("q", "").strip()
     if len(q) < 2:
-        return JsonResponse({"names": []})
-    names = list(Card.objects.filter(name__istartswith=q).order_by("name").values_list("name", flat=True)[:10])
-    if len(names) < 10:
-        names += list(
-            Card.objects.filter(name__icontains=q)
-            .exclude(name__istartswith=q)
-            .order_by("name")
-            .values_list("name", flat=True)[: 10 - len(names)]
-        )
-    return JsonResponse({"names": names})
+        return JsonResponse({"names": [], "cards": []})
+    base = Card.objects.select_related("default_printing").order_by("name")
+    cards = list(base.filter(name__istartswith=q)[:10])
+    if len(cards) < 10:
+        cards += list(base.filter(name__icontains=q).exclude(name__istartswith=q)[: 10 - len(cards)])
+    return JsonResponse({
+        "names": [c.name for c in cards],
+        "cards": [
+            {"id": str(c.pk), "name": c.name, "type": c.type_line, "img": card_img(c.default_printing, "small", 0)}
+            for c in cards
+        ],
+    })
 
 
 def data_settings(request):

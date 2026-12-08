@@ -202,9 +202,9 @@ class BinderDeckTests(DeckTestBase):
 
     def test_binder_bar_on_collection_page(self):
         self.own(self.rock, location="Box")
-        self.assertContains(self.client.get(reverse("collection:list"), {"location": "Box"}), "Make a deck from this binder")
+        self.assertContains(self.client.get(reverse("collection:list"), {"location": "Box"}), "Make a deck</button>")
         self.make()
-        self.assertContains(self.client.get(reverse("collection:list"), {"location": "Box"}), "Update deck from binder")
+        self.assertContains(self.client.get(reverse("collection:list"), {"location": "Box"}), "Resync deck")
 
     def test_empty_or_unknown_binder(self):
         self.assertRedirects(self.make("Nowhere"), reverse("collection:list"))
@@ -317,3 +317,148 @@ class CollectionPageTests(DeckTestBase):
         names = self.client.get(reverse("cards:autocomplete"), {"q": "test"}).json()["names"]
         self.assertEqual(names[:2], ["Test Bolt", "Test Rock"])
         self.assertIn("Testa, the Unifier", names)
+
+
+class BinderEditTests(DeckTestBase):
+    """Organizing the collection here: binders, moving, steppers, adding cards, decks following their binder."""
+
+    def post(self, name, data, *args):
+        return self.client.post(reverse(name, args=args), data)
+
+    def linked(self, binder="Box", *cards):
+        for card in cards:
+            self.own(card, location=binder)
+        self.client.post(reverse("decks:from_binder"), {"binder": binder, "format": self.commander.pk})
+        return Deck.objects.get(source_binder=binder)
+
+    def counts(self, deck):
+        return {(s.card.name, s.board): s.quantity for s in deck.slots.select_related("card")}
+
+    def test_new_binder_page_and_add_cards(self):
+        response = self.post("collection:binder_new", {"name": "  Trade   binder "})
+        self.assertRedirects(response, reverse("collection:list") + "?location=Trade%20binder", fetch_redirect_response=False)
+        page = self.client.get(reverse("collection:list"), {"location": "Trade binder"})
+        self.assertContains(page, "This binder is empty")
+        self.post("collection:binder_add", {"binder": "Trade binder", "name": "test bolt", "quantity": 2})
+        self.post("collection:binder_add", {"binder": "Trade binder", "card": str(self.rock.pk), "quantity": 1, "foil": "1"})
+        self.post("collection:binder_add", {"binder": "Trade binder", "name": "Test Bolt", "quantity": 1})
+        rows = {(c.printing.card.name, c.finish): c.quantity for c in OwnedCopy.objects.filter(location="Trade binder")}
+        self.assertEqual(rows, {("Test Bolt", "nonfoil"): 3, ("Test Rock", "foil"): 1})
+        response = self.post("collection:binder_add", {"binder": "Trade binder", "name": "Definitely Not A Card"})
+        self.assertEqual(OwnedCopy.objects.count(), 2)
+
+    def test_steppers(self):
+        copy = self.own(self.rock, qty=1, location="Box")
+        self.post("collection:copy_step", {"delta": "1"}, copy.pk)
+        copy.refresh_from_db()
+        self.assertEqual(copy.quantity, 2)
+        self.post("collection:copy_step", {"delta": "-1"}, copy.pk)
+        self.post("collection:copy_step", {"delta": "-1"}, copy.pk)
+        self.assertFalse(OwnedCopy.objects.exists())
+
+    def test_rename_merges_and_keeps_deck_link(self):
+        deck = self.linked("Box", self.rock)
+        self.own(self.rock, location="Other")
+        self.post("collection:binder_rename", {"binder": "Box", "name": "Shelf"})
+        deck.refresh_from_db()
+        self.assertEqual(deck.source_binder, "Shelf")
+        self.post("collection:binder_rename", {"binder": "Other", "name": "Shelf"})  # merging into the deck's binder
+        self.assertEqual(OwnedCopy.objects.get(location="Shelf").quantity, 2)
+        self.assertEqual(self.counts(deck)[("Test Rock", "main")], 2)
+
+    def test_moving_cards_in_and_out_of_a_deck_binder_updates_the_deck(self):
+        deck = self.linked("Deckbox", self.legend, self.rock)
+        bolt = self.own(self.bolt, qty=2, location="Binder")
+        self.post("collection:copies_bulk", {"copy": [bolt.pk], "action": "move", "to": "Deckbox"})
+        self.assertEqual(self.counts(deck)[("Test Bolt", "main")], 2)
+        rock = OwnedCopy.objects.get(location="Deckbox", printing__card=self.rock)
+        self.post("collection:copies_bulk", {"copy": [rock.pk], "action": "move", "to": "__new__", "to_new": "Spares"})
+        self.assertNotIn(("Test Rock", "main"), self.counts(deck))
+        self.assertTrue(OwnedCopy.objects.filter(location="Spares", printing__card=self.rock).exists())
+        legend = OwnedCopy.objects.get(location="Deckbox", printing__card=self.legend)
+        self.post("collection:copies_bulk", {"copy": [legend.pk], "action": "remove"})
+        self.assertNotIn(("Testa, the Unifier", "commander"), self.counts(deck))  # gone from the box, gone from the deck
+
+    def test_delete_binder_moves_or_removes(self):
+        deck = self.linked("Box", self.rock)
+        self.own(self.bolt, location="Old")
+        self.post("collection:binder_delete", {"binder": "Old", "then": "move", "to": "-"})
+        self.assertTrue(OwnedCopy.objects.filter(location="", printing__card=self.bolt).exists())
+        self.post("collection:binder_delete", {"binder": "Box", "then": "remove"})
+        deck.refresh_from_db()
+        self.assertEqual(deck.source_binder, "")  # unlinked, but keeps its cards
+        self.assertIn(("Test Rock", "main"), self.counts(deck))
+        self.assertFalse(OwnedCopy.objects.filter(location="Box").exists())
+
+    def test_edit_copy_version_and_binder(self):
+        old = Printing.objects.filter(card=self.bolt).exclude(pk=self.bolt.default_printing_id).first()
+        copy = self.own(self.bolt, qty=1, location="Box")
+        self.post("collection:copy_edit", {"printing": old.pk, "quantity": 2, "condition": "LP", "finish": "foil", "language": "en", "location": "Shelf"}, copy.pk)
+        moved = OwnedCopy.objects.get()
+        self.assertEqual((moved.printing_id, moved.quantity, moved.condition, moved.finish, moved.location), (old.pk, 2, "LP", "foil", "Shelf"))
+
+    def test_other_users_rows_are_off_limits(self):
+        theirs = self.own(self.rock, user=self.other, location="Box")
+        self.assertEqual(self.post("collection:copy_step", {"delta": "5"}, theirs.pk).status_code, 404)
+        self.post("collection:copies_bulk", {"copy": [theirs.pk], "action": "remove"})
+        self.post("collection:binder_rename", {"binder": "Box", "name": "Mine now"})
+        theirs.refresh_from_db()
+        self.assertEqual((theirs.quantity, theirs.location), (1, "Box"))
+
+    def test_autocomplete_gives_ids_and_pictures(self):
+        data = self.client.get(reverse("cards:autocomplete"), {"q": "test b"}).json()
+        self.assertEqual(data["cards"][0]["name"], "Test Bolt")
+        self.assertEqual(data["cards"][0]["id"], str(self.bolt.pk))
+        self.assertIn("/small/", data["cards"][0]["img"])
+
+    def test_deck_edit_page_steppers(self):
+        deck = self.deck("Alpha", self.rock)
+        slot = deck.slots.get()
+        page = self.client.get(reverse("decks:edit", args=[deck.pk]))
+        self.assertContains(page, 'class="stepper"')
+        self.client.post(reverse("decks:slot_step", args=[deck.pk, slot.pk]), {"delta": "1"})
+        slot.refresh_from_db()
+        self.assertEqual(slot.quantity, 2)
+        self.client.post(reverse("decks:slot_step", args=[deck.pk, slot.pk]), {"delta": "-2"})
+        self.assertFalse(deck.slots.exists())
+
+
+class NewScanImportTests(DeckTestBase):
+    """After the first import, ManaBox files only add what was scanned since."""
+
+    def upload(self, *rows):
+        batch = ImportBatch.objects.create(owner=self.user, filename="t.csv", rows=[], has_binders=True)
+        from collection import importing
+        parsed, has_binders = importing.parse_csv(csv_bytes(*rows))
+        importing.match_rows(parsed, self.user)
+        batch.rows, batch.has_binders = importing.rows_to_json(parsed), has_binders
+        batch.save()
+        return importing, batch
+
+    def test_new_scans_add_without_undoing_edits(self):
+        importing, batch = self.upload(
+            manabox_row("Deckbox", "Testa, the Unifier", binder_type="deck", added="2026-03-01T10:00:00Z"),
+            manabox_row("Deckbox", "Test Rock", binder_type="deck", added="2026-03-01T10:00:00Z"),
+        )
+        importing.apply_plan(batch, importing.build_plan(batch), deck_binders={"Deckbox": self.commander})
+        deck = Deck.objects.get(source_binder="Deckbox")
+        OwnedCopy.objects.filter(printing__card=self.rock).update(location="Moved here")  # organized in the app
+
+        importing, batch = self.upload(
+            manabox_row("Deckbox", "Testa, the Unifier", binder_type="deck", added="2026-03-01T10:00:00Z"),
+            manabox_row("Deckbox", "Test Rock", binder_type="deck", added="2026-03-01T10:00:00Z"),
+            manabox_row("Deckbox", "Test Bolt", binder_type="deck", qty=2, added="2026-03-05T09:00:00Z"),
+        )
+        plan = importing.build_plan(batch)
+        self.assertEqual(plan.scope, importing.SCOPE_NEW)
+        self.assertEqual(plan.older, 2)
+        self.assertFalse(plan.removed)
+        importing.apply_plan(batch, plan, deck_binders={"Deckbox": self.commander})
+        self.assertTrue(OwnedCopy.objects.filter(location="Moved here", printing__card=self.rock).exists())  # edit kept
+        self.assertFalse(OwnedCopy.objects.filter(location="Deckbox", printing__card=self.rock).exists())
+        self.assertEqual(OwnedCopy.objects.get(printing__card=self.bolt).quantity, 2)
+        slots = {s.card.name: s.quantity for s in deck.slots.select_related("card")}
+        self.assertEqual(slots.get("Test Bolt"), 2)  # the new scans joined the deck
+        self.assertIn("Test Rock", slots)  # and nothing was taken out of it
+        batch.refresh_from_db()
+        self.assertEqual(batch.scanned_through.isoformat(), "2026-03-05T09:00:00+00:00")

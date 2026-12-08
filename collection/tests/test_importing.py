@@ -15,9 +15,9 @@ HEADER = (
 
 
 def manabox_row(binder, name, set_code="tst", number="", qty=1, foil="normal", condition="near_mint",
-                scryfall_id="", binder_type="binder", proxy="false", language="en"):
+                scryfall_id="", binder_type="binder", proxy="false", language="en", added="2026-01-01T10:00:00.000Z"):
     cells = [binder, binder_type, name, set_code, "Test Set", number, foil, "common", str(qty), "1", scryfall_id,
-             "0.5", "false", "false", "false", condition, language, proxy, "USD", "2026-01-01"]
+             "0.5", "false", "false", "false", condition, language, proxy, "USD", added]
     return ",".join(f'"{c}"' if "," in c else c for c in cells)
 
 
@@ -126,6 +126,10 @@ class PlanAndApplyTests(ImportTestBase):
             ("Test Rock", "tst", "NM", "foil", "Rares"): 1,
         })
         plan = importing.build_plan(self.batch(data))
+        self.assertEqual(plan.scope, importing.SCOPE_NEW)  # after a first import, only new scans count
+        self.assertFalse(plan.has_changes)
+        self.assertEqual(plan.older, 3)  # every row of the file was imported before
+        plan = importing.build_plan(self.batch(data), scope=importing.SCOPE_FULL)
         self.assertFalse(plan.has_changes)
         self.assertEqual(plan.unchanged, 2)
 
@@ -149,7 +153,7 @@ class PlanAndApplyTests(ImportTestBase):
             manabox_row("Rares", "Test Bolt", set_code="old"),
             manabox_row("Box", "Test Rock"),
         ))
-        plan = importing.build_plan(self.batch(csv_bytes(manabox_row("Rares", "Test Rock"))))
+        plan = importing.build_plan(self.batch(csv_bytes(manabox_row("Rares", "Test Rock"))), scope=importing.SCOPE_BINDERS)
         self.assertEqual(plan.scope, importing.SCOPE_BINDERS)
         self.assertEqual(len(plan.removed), 1)  # Test Bolt left the Rares binder
         self.assertEqual(len(plan.added), 1)
@@ -217,7 +221,7 @@ class BinderDeckTests(ImportTestBase):
             manabox_row("Testa Deck", "Testa, the Unifier"),
             manabox_row("Testa Deck", "Test Bolt", set_code="old", qty=1),
         ))
-        importing.apply_plan(batch, importing.build_plan(batch), deck_binders={"Testa Deck": importing.default_format()})
+        importing.apply_plan(batch, importing.build_plan(batch, scope=importing.SCOPE_BINDERS), deck_binders={"Testa Deck": importing.default_format()})
         deck.refresh_from_db()
         self.assertEqual(
             {(s.card.name, s.board) for s in deck.slots.select_related("card")},

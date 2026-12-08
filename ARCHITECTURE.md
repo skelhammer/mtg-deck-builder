@@ -185,6 +185,9 @@ Other screens:
 - **Card page:** an art banner, then one row per printing, each with its picture, its normal and foil price, and how many you own, with a filter by set.
 - **Search results:** each card shows its cheapest price and how many you own.
 - **Deck page:** a sample hand: draw 7, mulligan, or draw a card.
+- **Organizing:** this app is where the collection is organized; ManaBox is the scanner. Make, rename (renaming onto another binder merges them) and delete binders; tick cards and move them to another binder or remove them; change counts with +/−; change a copy's version, foil, condition, language or binder; add a card to a binder by name with picture suggestions. Edits apply in place without reloading the page. A binder that a deck was made from is that deck's box: cards added to it or moved in join the deck, cards moved out or removed leave it (collection/binders.py).
+- **Imports after the first:** ManaBox exports date every scan ("Added"). After an import, the next one defaults to *only cards scanned since*, which adds them (and adds new scans in a deck's binder to that deck) without moving, lowering or removing anything organized here. Treating the file as the whole collection is still a choice, with a warning.
+- **Deck editing:** phone-first rows with +/−, board, proxy and remove, plus the same add-a-card box.
 - **Binder to deck:** bulk scan a deck into its own ManaBox binder, import, then "Make a deck from this binder" on that binder's collection page (or tick the binder at import). The deck uses the scanned versions, shows foils, and gets its commander picked automatically when only one card can be it (otherwise you tap one). "Update from binder" re-matches the deck after you change the binder.
 - **Phones:** the main tabs sit in a bar at the bottom of the screen.
 

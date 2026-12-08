@@ -18,6 +18,8 @@ import csv
 import io
 import re
 from collections import Counter, defaultdict
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from dataclasses import asdict, dataclass, field
 
 from django.db import transaction
@@ -26,6 +28,7 @@ from django.utils import timezone
 
 from cards.models import Card, Printing
 
+from . import binders as binder_ops
 from .models import Condition, Deck, DeckSlot, Finish, FormatProfile, ImportAlias, ImportBatch, OwnedCopy
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
@@ -55,6 +58,7 @@ HEADER_ALIASES = {
     "binder_name": {"binder name", "binder", "list name", "location", "folder"},
     "binder_type": {"binder type", "list type", "type of binder"},
     "proxy": {"proxy", "is proxy"},
+    "added": {"added", "date added", "added at", "added on"},
 }
 HEADER_LOOKUP = {alias: key for key, aliases in HEADER_ALIASES.items() for alias in aliases}
 
@@ -157,6 +161,7 @@ class ImportRow:
     binder_type: str = ""
     owned: bool = True  # False for wish-list binders
     proxy: bool = False  # a printed stand-in: never counted as owned
+    added: str = ""  # when the card was scanned (ManaBox "Added"), ISO 8601
     # Filled in by match_rows:
     printing_id: str = ""
     card_id: str = ""
@@ -233,6 +238,7 @@ def parse_csv(data: bytes):
                 binder_type=binder_type,
                 owned=binder_type not in NOT_OWNED_BINDER_TYPES,
                 proxy=_flag(get(cells, "proxy")),
+                added=get(cells, "added"),
             )
         )
     if not rows:
@@ -344,6 +350,35 @@ Key = tuple  # (printing_id, condition, finish, language, location)
 
 SCOPE_FULL = "full"
 SCOPE_BINDERS = "binders"
+SCOPE_NEW = "new"  # only rows scanned after the last import: adds, never removes
+
+
+def parse_added(value):
+    """ManaBox's "Added" timestamp as an aware datetime, or None."""
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=dt_timezone.utc)
+
+
+def scan_cutoff(owner):
+    """Cards scanned after this were not in any applied import yet."""
+    last = (
+        ImportBatch.objects.filter(owner=owner, status=ImportBatch.Status.APPLIED, applied_at__isnull=False)
+        .order_by("-applied_at")
+        .first()
+    )
+    if last is None:
+        return None
+    return last.scanned_through or last.applied_at
+
+
+def newest_scan(rows):
+    dates = [d for d in (parse_added(r.added) for r in rows) if d]
+    return max(dates) if dates else None
 
 
 @dataclass
@@ -366,6 +401,9 @@ class Plan:
     proxies: int
     binders: dict  # binder name -> number of owned cards in the file
     printings: dict  # printing id -> Printing, for display
+    cutoff: object = None  # for SCOPE_NEW: rows scanned after this are new
+    older: int = 0  # for SCOPE_NEW: rows skipped because they were imported before
+    lines: frozenset = frozenset()  # line numbers of the rows the plan uses
 
     @property
     def has_changes(self):
@@ -384,12 +422,23 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location=""):
     """
     rows = rows_from_json(batch.rows)
     fixups = fixups or {}
-    scope = scope or (SCOPE_FULL if batch.has_binders and len({r.binder for r in rows}) > 1 else SCOPE_BINDERS)
+    cutoff = scan_cutoff(batch.owner) if newest_scan(rows) else None
+    if scope == SCOPE_NEW and cutoff is None:
+        scope = None
+    scope = scope or (
+        SCOPE_NEW if cutoff else SCOPE_FULL if batch.has_binders and len({r.binder for r in rows}) > 1 else SCOPE_BINDERS
+    )
 
     wanted = Counter()
-    unmatched, wishlist, proxies = [], 0, 0
+    unmatched, wishlist, proxies, older = [], 0, 0, 0
     binders = Counter()
+    lines = set()
     for row in rows:
+        if scope == SCOPE_NEW:
+            added = parse_added(row.added)
+            if added is None or added <= cutoff:
+                older += 1
+                continue
         if not row.owned:
             wishlist += 1
             continue
@@ -402,6 +451,7 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location=""):
             continue
         where = row.binder or location
         binders[where] += row.quantity
+        lines.add(row.line)
         wanted[(printing_id, row.condition, row.finish, row.language, where)] += row.quantity
 
     existing_qs = OwnedCopy.objects.filter(owner=batch.owner)
@@ -410,6 +460,9 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location=""):
     existing = {_key_of(c): c.quantity for c in existing_qs}
 
     added, changed, removed, unchanged = [], [], [], 0
+    if scope == SCOPE_NEW:  # new scans add to what's there; nothing is lowered or removed
+        wanted = Counter({key: existing.get(key, 0) + qty for key, qty in wanted.items()})
+        existing = {key: qty for key, qty in existing.items() if key in wanted}
     for key, qty in wanted.items():
         if key not in existing:
             added.append(PlanItem(key, key[0], 0, qty))
@@ -437,6 +490,9 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location=""):
         proxies=proxies,
         binders=dict(sorted(binders.items())),
         printings=printings,
+        cutoff=cutoff if scope == SCOPE_NEW else None,
+        older=older,
+        lines=frozenset(lines),
     )
 
 
@@ -468,13 +524,16 @@ def _deck_cards(real, proxy, printings):
     }
 
 
-def deck_cards_from_rows(batch, binder, fixups=None):
-    """Deck cards (see ``_deck_cards``) for one binder's rows in an import file."""
+def deck_cards_from_rows(batch, binder, fixups=None, lines=None):
+    """Deck cards (see ``_deck_cards``) for one binder's rows in an import file.
+
+    ``lines`` limits it to those row numbers (the new scans of a SCOPE_NEW plan).
+    """
     fixups = fixups or {}
     real, proxy, printings = Counter(), Counter(), defaultdict(Counter)
     card_for_printing = {}
     for row in rows_from_json(batch.rows):
-        if row.binder != binder or not row.owned:
+        if row.binder != binder or not row.owned or (lines is not None and row.line not in lines):
             continue
         card_id, pid = row.card_id, row.printing_id
         if not card_id and fixups.get(row.line):
@@ -582,12 +641,27 @@ def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None):
 
     decks = []
     for binder, profile in (deck_binders or {}).items():
-        cards = deck_cards_from_rows(batch, binder, fixups)
+        if plan.scope == SCOPE_NEW:
+            # New scans go into the deck already made from the binder; a binder
+            # with no deck yet becomes one from its (all new) cards.
+            cards = deck_cards_from_rows(batch, binder, fixups, lines=plan.lines)
+            if not cards:
+                continue
+            if binder_ops.linked_deck(owner, binder):
+                deck = binder_ops.deck_adjust(
+                    owner, binder, {cid: real for cid, (real, _p, _pr) in cards.items() if real},
+                    {cid: pr for cid, (_r, _p, pr) in cards.items() if pr},
+                )
+                decks.append(deck.name)
+                continue
+        else:
+            cards = deck_cards_from_rows(batch, binder, fixups)
         if cards:
             decks.append(sync_deck_from_binder(owner, binder, cards, profile).name)
 
     batch.status = ImportBatch.Status.APPLIED
     batch.applied_at = timezone.now()
+    batch.scanned_through = newest_scan(rows_from_json(batch.rows))
     batch.summary = {
         "added": len(plan.added),
         "changed": len(plan.changed),
@@ -595,7 +669,7 @@ def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None):
         "unmatched": len(plan.unmatched),
         "decks": decks,
     }
-    batch.save(update_fields=["status", "applied_at", "summary"])
+    batch.save(update_fields=["status", "applied_at", "scanned_through", "summary"])
     return batch.summary
 
 

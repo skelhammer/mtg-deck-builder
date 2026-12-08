@@ -16,5 +16,6 @@ urlpatterns = [
     path("<int:pk>/delete/", views.deck_delete, name="delete"),
     path("<int:pk>/slots/add/", views.slot_add, name="slot_add"),
     path("<int:pk>/slots/<int:slot_pk>/", views.slot_update, name="slot_update"),
+    path("<int:pk>/slots/<int:slot_pk>/step/", views.slot_step, name="slot_step"),
     path("<int:pk>/slots/<int:slot_pk>/remove/", views.slot_remove, name="slot_remove"),
 ]

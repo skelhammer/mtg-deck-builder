@@ -1,0 +1,6 @@
+<select name="to" aria-label="Binder to move to" data-newname>
+  <option value="">Choose a binder…</option>
+  {% for b in binder_names %}{% if b|default:"-" != exclude %}<option value="{{ b|default:'-' }}">{{ b|default:"No binder" }}</option>{% endif %}{% endfor %}
+  <option value="__new__">New binder…</option>
+</select>
+<input type="text" name="to_new" maxlength="100" placeholder="New binder name" aria-label="New binder name" class="newname" autocomplete="off">

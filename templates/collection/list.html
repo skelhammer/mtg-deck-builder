@@ -1,14 +1,71 @@
 {% extends "base.html" %}
 {% load mtg %}
-{% block title %}Collection{% endblock %}
+{% block title %}{% if binder %}{% if binder == "-" %}No binder{% else %}{{ binder }}{% endif %} · {% endif %}Collection{% endblock %}
 {% block content %}
+{% with here=request.get_full_path %}
 <div class="pagehead">
-  <h1>Collection</h1>
-  <div class="actions"><a class="btn" href="{% url 'collection:warnings' %}">Short cards</a><a class="btn primary" href="{% url 'collection:import' %}">Import from ManaBox</a></div>
+  <h1>{% if binder %}{% if binder == "-" %}No binder{% else %}{{ binder }}{% endif %}{% else %}Collection{% endif %}</h1>
+  <div class="actions">
+    {% if not binder %}
+    <details class="popform">
+      <summary class="btn">+ New binder</summary>
+      <form method="post" action="{% url 'collection:binder_new' %}" class="popbody">{% csrf_token %}
+        <label>Binder name<input type="text" name="name" required maxlength="100" placeholder="e.g. Trade binder" autocomplete="off"></label>
+        <button class="btn primary" type="submit">Create</button>
+      </form>
+    </details>
+    {% endif %}
+    <a class="btn" href="{% url 'collection:warnings' %}">Short cards</a>
+    <a class="btn primary" href="{% url 'collection:import' %}">Import from ManaBox</a>
+  </div>
 </div>
 
-{% if totals.copies %}
-{% if not filtered %}
+{% if binder %}
+<p class="crumbs"><a href="{% url 'collection:list' %}">‹ All binders</a></p>
+<section class="bindertools panel">
+  <div class="btrow">
+    <span class="muted">{% if binder_deck %}This binder is the deck <a href="{% url 'decks:view' binder_deck.pk %}"><b>{{ binder_deck.name }}</b></a>{% else %}Binder{% endif %}</span>
+    <div class="actions">
+      <details class="popform">
+        <summary class="btn">Rename</summary>
+        <form method="post" action="{% url 'collection:binder_rename' %}" class="popbody">{% csrf_token %}
+          <input type="hidden" name="binder" value="{{ binder }}">
+          <label>New name<input type="text" name="name" required maxlength="100" value="{% if binder != '-' %}{{ binder }}{% endif %}" autocomplete="off"></label>
+          <p class="note">Renaming to another binder's name merges the two.{% if binder_deck %} The deck stays linked.{% endif %}</p>
+          <button class="btn primary" type="submit">Rename</button>
+        </form>
+      </details>
+      <details class="popform">
+        <summary class="btn">Delete</summary>
+        <form method="post" action="{% url 'collection:binder_delete' %}" class="popbody" data-confirm="Delete this binder?">{% csrf_token %}
+          <input type="hidden" name="binder" value="{{ binder }}">
+          <label class="check"><input type="radio" name="then" value="move" checked> Move its cards to</label>
+          {% include "collection/_binder_pick.html" with exclude=binder %}
+          <label class="check"><input type="radio" name="then" value="remove"> Remove its cards from my collection</label>
+          {% if binder_deck %}<p class="note">The deck {{ binder_deck.name }} keeps its cards.</p>{% endif %}
+          <button class="btn danger" type="submit">Delete binder</button>
+        </form>
+      </details>
+      {% if binder_deck %}
+      <form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ binder }}"><button class="btn" type="submit" title="Make the deck match this binder exactly">Resync deck</button></form>
+      {% elif binder != "-" and binder_deck is not None and filtered_count %}
+      <form method="post" action="{% url 'decks:from_binder' %}" class="inlineform">{% csrf_token %}<input type="hidden" name="binder" value="{{ binder }}">
+        <select name="format" aria-label="Deck format">{% for f in formats %}<option value="{{ f.pk }}" {% if f == default_format %}selected{% endif %}>{{ f.name }}</option>{% endfor %}</select>
+        <button class="btn primary" type="submit">Make a deck</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  <form method="post" action="{% url 'collection:binder_add' %}" class="addcard" data-live data-refocus="name">{% csrf_token %}
+    <input type="hidden" name="binder" value="{{ binder }}"><input type="hidden" name="next" value="{{ here }}">
+    <label class="grow">Add a card{% include "partials/_suggest.html" %}</label>
+    <label>Qty<input type="number" name="quantity" value="1" min="1" max="999" class="qty"></label>
+    <label class="check foilcheck"><input type="checkbox" name="foil" value="1"> Foil</label>
+    <button class="btn primary" type="submit">Add</button>
+  </form>
+  {% if binder_deck %}<p class="note">Cards added to or moved into this binder join the deck; cards moved out or removed leave it.</p>{% endif %}
+</section>
+{% elif totals.copies and not filtered %}
 <section class="collhead">
   <div class="ring" style="background:{{ ring }}" role="img" aria-label="Collection value by binder">
     <div class="ring-in">
@@ -27,34 +84,20 @@
     {% endfor %}
   </div>
 </section>
-{% else %}
-<p class="crumbs"><a href="{% url 'collection:list' %}">‹ All binders</a>{% if params.location %} · {% if params.location == "-" %}No binder{% else %}{{ params.location }}{% endif %}{% endif %}</p>
-{% if binder_deck is not None %}
-<form method="post" action="{% url 'decks:from_binder' %}" class="binderdeck panel">
-  {% csrf_token %}<input type="hidden" name="binder" value="{{ params.location }}">
-  {% if binder_deck %}
-  <span>This binder is the deck <a href="{% url 'decks:view' binder_deck.pk %}"><b>{{ binder_deck.name }}</b></a>.</span>
-  <button class="btn" type="submit">Update deck from binder</button>
-  {% else %}
-  <span>Is this binder a deck?</span>
-  <select name="format" aria-label="Deck format">{% for f in formats %}<option value="{{ f.pk }}" {% if f == default_format %}selected{% endif %}>{{ f.name }}</option>{% endfor %}</select>
-  <button class="btn primary" type="submit">Make a deck from this binder</button>
-  {% endif %}
-</form>
-{% endif %}
-{% endif %}
+{% elif filtered %}
+<p class="crumbs"><a href="{% url 'collection:list' %}">‹ All binders</a></p>
 {% endif %}
 
 <form method="get" class="searchform" role="search">
   <div class="row main">
-    <input type="search" name="q" value="{{ params.q }}" placeholder="Filter by name" aria-label="Card name">
+    <input type="search" name="q" value="{{ params.q }}" placeholder="{% if binder %}Find in this binder{% else %}Filter by name{% endif %}" aria-label="Card name">
     <button class="btn primary" type="submit">Filter</button>
   </div>
   <details class="filters" {% if params.type or params.colors or params.set or params.condition or params.foil or params.spare %}open{% endif %}>
     <summary>More filters</summary>
     <div class="grid-fields">
       <label>Type<input type="text" name="type" value="{{ params.type }}" placeholder="e.g. creature"></label>
-      <label>Binder or box
+      <label>Binder
         <select name="location">
           <option value="">Anywhere</option>
           {% for loc in locations %}<option value="{{ loc|default:'-' }}" {% if params.location == loc or params.location == '-' and not loc %}selected{% endif %}>{{ loc|default:"(none)" }}</option>{% endfor %}
@@ -95,36 +138,57 @@
     </a>
     {% if c.quantity > 1 %}<b class="pqty">×{{ c.quantity }}</b>{% endif %}
     {% if c.unit_price is not None %}<span class="pprice{% if c.finish != 'nonfoil' %} foil{% endif %}">{% if c.finish != "nonfoil" %}F {% endif %}{{ c.unit_price|usd }}</span>{% endif %}
-    <span class="cap"><a href="{% url 'collection:copy_edit' c.pk %}?next={{ request.get_full_path|urlencode }}">{{ c.printing.set_code|upper }} #{{ c.printing.collector_number }} · {{ c.condition }}</a>{% if c.location %} · {{ c.location }}{% endif %}</span>
+    <span class="cap"><a href="{% url 'collection:copy_edit' c.pk %}?next={{ here|urlencode }}">{{ c.printing.set_code|upper }} #{{ c.printing.collector_number }} · {{ c.condition }}</a>{% if c.location and not binder %} · {{ c.location }}{% endif %}</span>
   </li>
   {% endfor %}
 </ul>
 {% else %}
 <div class="tablewrap">
-<table class="cardlist">
-  <thead><tr><th>Card</th><th class="num">Qty</th><th>Set</th><th class="hide-sm">Condition</th><th class="hide-sm">Binder</th><th class="num">Each</th><th class="num hide-sm">Total</th></tr></thead>
+<table class="cardlist editable">
+  <thead><tr>
+    <th class="sel"><input type="checkbox" data-select-all aria-label="Select every row on this page"></th>
+    <th>Card</th><th class="num">Qty</th><th>Set</th><th class="hide-sm">Condition</th>{% if not binder %}<th class="hide-sm">Binder</th>{% endif %}<th class="num">Each</th><th class="num hide-sm">Total</th><th></th>
+  </tr></thead>
   <tbody>
   {% for c in page %}
     <tr>
+      <td class="sel"><input type="checkbox" name="copy" value="{{ c.pk }}" form="bulk" aria-label="Select {{ c.printing.card.name }}"></td>
       <td>{% url 'cards:detail' c.printing.card_id as detail_url %}<a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" data-name="{{ c.printing.card.name }}"{% if c.printing.images %} data-img="{% card_img c.printing 'normal' 0 %}"{% endif %}>{{ c.printing.card.name }}</a>{% if c.finish != "nonfoil" %} <span class="badge foil">{{ c.get_finish_display }}</span>{% endif %}{% if c.language != "en" %} <span class="badge">{{ c.language|upper }}</span>{% endif %}</td>
-      <td class="num"><a href="{% url 'collection:copy_edit' c.pk %}?next={{ request.get_full_path|urlencode }}" title="Edit">{{ c.quantity }}</a></td>
+      <td class="num">
+        <form method="post" action="{% url 'collection:copy_step' c.pk %}" class="stepper" data-live>{% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+          <button type="submit" name="delta" value="-1" aria-label="One fewer {{ c.printing.card.name }}">−</button><b>{{ c.quantity }}</b><button type="submit" name="delta" value="1" aria-label="One more {{ c.printing.card.name }}">+</button>
+        </form>
+      </td>
       <td><span title="{{ c.printing.set_name }}">{{ c.printing.set_code|upper }}</span> <span class="muted">#{{ c.printing.collector_number }}</span></td>
       <td class="hide-sm">{{ c.condition }}</td>
-      <td class="hide-sm">{{ c.location|default:"—" }}</td>
+      {% if not binder %}<td class="hide-sm"><a class="muted" href="?location={{ c.location|default:'-'|urlencode }}">{{ c.location|default:"—" }}</a></td>{% endif %}
       <td class="num">{{ c.unit_price|usd }}</td>
       <td class="num hide-sm">{{ c.value|usd }}</td>
+      <td class="num"><a class="iconlink" href="{% url 'collection:copy_edit' c.pk %}?next={{ here|urlencode }}" title="Change version, foil, condition or binder" aria-label="Edit {{ c.printing.card.name }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></a></td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
+<form method="post" action="{% url 'collection:copies_bulk' %}" id="bulk" class="bulkbar" data-live>{% csrf_token %}
+  <input type="hidden" name="next" value="{{ here }}">
+  <span class="bulkcount" data-bulk-count>Tick cards to move or remove them</span>
+  <span class="row">
+    {% include "collection/_binder_pick.html" with exclude=binder %}
+    <button class="btn primary" type="submit" name="action" value="move">Move</button>
+    <button class="btn danger" type="submit" name="action" value="remove" data-confirm="Remove the ticked cards from your collection?">Remove</button>
+  </span>
+</form>
 {% endif %}
 {% include "partials/pager.html" %}
+{% elif binder %}
+<p class="muted">This binder is empty. Add a card above, or tick cards in another binder and move them here.</p>
 {% elif totals.copies %}
 <p class="muted">No cards match those filters.</p>
 {% else %}
 <div class="notice">
-  <p>Your collection is empty. <a href="{% url 'collection:import' %}">Import a ManaBox CSV</a>, or add cards one at a time from any <a href="{% url 'cards:search' %}">card page</a>.</p>
+  <p>Your collection is empty. <a href="{% url 'collection:import' %}">Import a ManaBox CSV</a>, make a binder with <b>+ New binder</b>, or add cards from any <a href="{% url 'cards:search' %}">card page</a>.</p>
 </div>
 {% endif %}
+{% endwith %}
 {% endblock %}

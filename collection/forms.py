@@ -23,12 +23,23 @@ class UploadForm(forms.Form):
 class OwnedCopyForm(forms.ModelForm):
     class Meta:
         model = OwnedCopy
-        fields = ["quantity", "condition", "finish", "language", "location"]
+        fields = ["printing", "quantity", "condition", "finish", "language", "location"]
         widgets = {"quantity": forms.NumberInput(attrs={"min": 0})}
-        labels = {"location": "Binder or box"}
+        labels = {"location": "Binder", "printing": "Version"}
         help_texts = {"quantity": "Set to 0 to remove these copies."}
 
     quantity = forms.IntegerField(min_value=0)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        card = self.instance.printing.card
+        self.fields["printing"].queryset = card.printings.order_by("-released_at")
+        self.fields["printing"].label_from_instance = lambda p: f"{p.set_name} ({p.set_code.upper()} #{p.collector_number})"
+        self.fields["location"].widget.attrs["list"] = "binder-names"
+        self.fields["printing"].required = False
+
+    def clean_printing(self):
+        return self.cleaned_data.get("printing") or self.instance.printing
 
 
 class AddCopyForm(forms.Form):

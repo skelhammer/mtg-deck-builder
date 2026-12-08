@@ -152,6 +152,9 @@ class ImportBatch(models.Model):
     summary = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     applied_at = models.DateTimeField(null=True, blank=True)
+    # The newest scan date ("Added") in the file. The next import counts rows
+    # scanned after this as new.
+    scanned_through = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
