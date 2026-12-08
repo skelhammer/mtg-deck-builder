@@ -102,6 +102,13 @@
       <div class="dvbody">
         <aside class="dvside" aria-label="Deck charts">
           <div class="dviz">
+            {% if grade %}
+            <details class="gradebox g-{{ grade.letter }}">
+              <summary><b class="gletter">{{ grade.letter }}</b><span><span class="lbl">Grade</span>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</span></summary>
+              <ul class="gparts">{% for p in grade.parts %}<li class="g{{ p.status }}"><span>{{ p.label }}</span><b>{{ p.points|floatformat:"-1" }}/{{ p.max }}</b><small>{{ p.note }}</small></li>{% endfor %}</ul>
+              <p class="note">Scores the basics (lands, colors, jobs, answers, curve), not power or synergy. A deck that breaks the rules gets F.</p>
+            </details>
+            {% endif %}
             <div><span class="lbl">Mana curve</span>
               <div class="curve">{% for b in charts.bars %}<div class="cb" data-hl="mv:{{ b.key }}" style="height:{{ b.height }}px" title="{{ b.count }} card{{ b.count|pluralize }} at mana value {{ b.label }}"><em>{{ b.count|default:"" }}</em><span>{{ b.label }}</span></div>{% endfor %}</div>
             </div>

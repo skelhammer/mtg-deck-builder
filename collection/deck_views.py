@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 from cards.models import COLORS
 
 from . import decklist, history, importing, ownership, rules
+from .grade import grade as deck_grade
 from .mana import mana_check
 from .roles import ANSWERS, BY_KEY, ROLES, SHOWN, card_roles
 from .forms import AddSlotForm, DeckForm, PasteDeckForm, SlotForm
@@ -317,8 +318,9 @@ def deck_view(request, pk):
             "sidebar": deck_sidebar(request.user),
             "commander_choices": commander_choices(deck, groups),
             "rarities": ["common", "uncommon", "rare", "mythic"],
-            **deck_check(deck, groups),
-            "mana": mana_check(deck, [s for g in groups.values() for s in g], deck_identity(deck)),
+            **(checks := deck_check(deck, groups)),
+            "mana": (mana := mana_check(deck, [s for g in groups.values() for s in g], deck_identity(deck))),
+            "grade": deck_grade(deck, checks["check"], checks["jobs"], checks["answers"], mana),
             "odds_roles": [("land", "Lands")] + [(k, BY_KEY[k].label) for k in SHOWN],
         },
     )
@@ -542,6 +544,7 @@ def deck_summary(deck):
         "mana": mana_check(deck, slots, deck_identity(deck)),
         "value": deck_value(groups),
         "missing": sum(1 for s in slots if s.state and s.state.status == "missing"),
+        "grade": deck_grade(deck, checks["check"], checks["jobs"], checks["answers"], mana_check(deck, slots, deck_identity(deck))),
         "names": {s.card.name: s for s in slots if s.board != DeckSlot.Board.SIDEBOARD},
         **checks,
     }

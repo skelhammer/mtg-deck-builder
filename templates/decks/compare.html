@@ -17,6 +17,7 @@
     <th><a href="{% url 'decks:view' right.deck.pk %}">{{ right.deck.name }}</a><span class="pips">{% for c in right.identity %}{{ c|pip }}{% endfor %}</span></th></tr></thead>
   <tbody>
     <tr><th>Cards</th><td>{{ left.total }}</td><td>{{ right.total }}</td></tr>
+    {% if left.grade or right.grade %}<tr><th>Grade</th><td>{% if left.grade %}<b>{{ left.grade.letter }}</b> <span class="muted">{{ left.grade.score }}/100</span>{% else %}–{% endif %}</td><td>{% if right.grade %}<b>{{ right.grade.letter }}</b> <span class="muted">{{ right.grade.score }}/100</span>{% else %}–{% endif %}</td></tr>{% endif %}
     <tr><th>Rules</th>
       <td>{% if left.check.legal %}<span class="ok">legal</span>{% else %}<span class="bad">{% for p in left.check.problems %}{% if p.level == "bad" %}{{ p.text }}. {% endif %}{% endfor %}</span>{% endif %}</td>
       <td>{% if right.check.legal %}<span class="ok">legal</span>{% else %}<span class="bad">{% for p in right.check.problems %}{% if p.level == "bad" %}{{ p.text }}. {% endif %}{% endfor %}</span>{% endif %}</td></tr>

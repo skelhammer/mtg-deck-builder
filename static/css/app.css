@@ -895,3 +895,17 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .swaparrow { grid-area: arrow; font-size: 20px; color: var(--gold); }
 .swapinfo { grid-area: info; display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 @media (max-width: 520px) { .swaps { grid-template-columns: 1fr; } .swapcard img { width: 48px; } }
+
+/* Deck grade */
+.gradebox { min-width: 200px; border-radius: var(--r2); background: var(--panel2); box-shadow: var(--sh1); }
+.gradebox > summary { list-style: none; display: flex; gap: 12px; align-items: center; padding: 8px 12px; cursor: pointer; }
+.gradebox > summary::-webkit-details-marker { display: none; }
+.gradebox .lbl { margin: 0; }
+.gletter { font-size: 34px; line-height: 1; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
+.g-S .gletter, .g-A .gletter { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.g-D .gletter, .g-F .gletter { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.gparts { list-style: none; margin: 0; padding: 4px 12px 8px; display: grid; gap: 4px; font-size: 13px; }
+.gparts li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
+.gparts small { grid-column: 1 / -1; color: var(--muted); }
+.gparts .glow b { color: var(--warn); } .gparts .gok b { color: var(--ok); }
+.gradebox .note { padding: 0 12px 10px; margin: 0; font-size: 12px; }
