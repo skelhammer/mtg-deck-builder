@@ -41,6 +41,7 @@
         <a class="btn" href="{% url 'decks:settings' deck.pk %}">Settings</a>
         <a class="btn" href="{% url 'decks:compare' %}?a={{ deck.pk }}">Compare</a>
         <a class="btn" href="{% url 'decks:history' deck.pk %}">History</a>
+        {% if deck.format.has_commander and groups.Commander %}<a class="btn" href="{% url 'decks:popular' deck.pk %}" title="What other players run with this commander (EDHREC)">Popular cards</a>{% endif %}
         {% if deck.source_binder %}<form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ deck.source_binder }}"><button class="btn" type="submit" title="Match the cards now in the “{{ deck.source_binder }}” binder">Update from binder</button></form>{% endif %}
         <button class="btn primary" type="button" data-copy="#deckText"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy list</button>
       </div>

@@ -14,6 +14,7 @@ urlpatterns = [
     path("<int:pk>/", views.deck_view, name="view"),
     path("<int:pk>/edit/", views.deck_edit, name="edit"),
     path("<int:pk>/history/", views.deck_history, name="history"),
+    path("<int:pk>/popular/", views.deck_popular, name="popular"),
     path("<int:pk>/history/save/", views.version_save, name="version_save"),
     path("<int:pk>/history/<int:version_pk>/restore/", views.version_restore, name="version_restore"),
     path("<int:pk>/settings/", views.deck_settings, name="settings"),

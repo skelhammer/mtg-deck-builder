@@ -868,3 +868,10 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .vdiff { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--line2); font-size: 14px; }
 .vadd { color: var(--ok); } .vdel { color: var(--bad); }
 .vadd a, .vdel a { color: inherit; }
+
+/* Popular cards for a commander */
+.poprow { display: flex; flex-wrap: wrap; gap: 6px; }
+.popchip { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border-radius: 999px; background: var(--panel2); box-shadow: 0 0 0 1px var(--line2); color: var(--text); font-size: 13px; }
+.popchip small { color: var(--gold); font-weight: 700; }
+.popseg { margin: 4px 0 14px; }
+.popgroup { margin-bottom: 18px; }

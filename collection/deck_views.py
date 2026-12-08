@@ -630,3 +630,65 @@ def version_restore(request, pk, version_pk):
     history.restore(deck, version)
     messages.success(request, "The deck is back to that version. What it had before is saved too, so you can undo this.")
     return redirect("decks:view", pk=deck.pk)
+
+
+def deck_popular(request, pk):
+    """What other players run with this deck's commander (EDHREC), marked with what you own and what's in the deck."""
+    from datetime import datetime
+
+    from django.db.models import Q, Sum
+
+    from cards.models import Card
+
+    from . import edhrec
+
+    deck = _get_deck(request, pk)
+    commanders = deck.commanders()
+    context = {"deck": deck, "commanders": commanders, "lists": [], "error": "", "show": request.GET.get("show", "missing")}
+    if not commanders:
+        return render(request, "decks/popular.html", context)
+    try:
+        data, fetched = edhrec.fetch([c.name for c in commanders], refresh=request.GET.get("refresh") == "1")
+    except edhrec.LookupFailed:
+        context["error"] = "Couldn't reach EDHREC. This page needs the internet the first time for each commander."
+        return render(request, "decks/popular.html", context)
+    lists = edhrec.card_lists(data)
+    names = {row["name"] for _, rows in lists for row in rows}
+    fronts = {n.split(" // ")[0] for n in names}
+    found = {}
+    for card in Card.objects.filter(Q(name__in=names) | Q(name__in=fronts)).select_related("default_printing"):
+        found.setdefault(card.name, card)
+        found.setdefault(card.name.split(" // ")[0], card)
+    owned = dict(
+        OwnedCopy.objects.filter(owner=request.user, printing__card__in=[c.pk for c in found.values()])
+        .values_list("printing__card").annotate(n=Sum("quantity"))
+    )
+    in_deck = set(deck.slots.values_list("card_id", flat=True))
+    show = context["show"]
+    shown_lists, owned_missing = [], []
+    for heading, rows in lists:
+        keep = []
+        for row in rows:
+            card = found.get(row["name"]) or found.get(row["name"].split(" // ")[0])
+            row["card"] = card
+            row["owned"] = owned.get(card.pk, 0) if card else 0
+            row["in_deck"] = bool(card and card.pk in in_deck)
+            if card and not row["in_deck"] and row["owned"] and row["name"] not in {r["name"] for r in owned_missing}:
+                owned_missing.append(row)
+            if show == "missing" and row["in_deck"]:
+                continue
+            if show == "owned" and not row["owned"]:
+                continue
+            keep.append(row)
+        if keep:
+            shown_lists.append((heading, keep))
+    owned_missing.sort(key=lambda r: -(r["share"] or 0))
+    context.update({
+        "lists": shown_lists,
+        "owned_missing": owned_missing[:24],
+        "fetched": datetime.fromtimestamp(fetched),
+        "edhrec_url": "https://edhrec.com/commanders/" + edhrec.slug([c.name for c in commanders]),
+        "in_deck_count": sum(1 for _, rows in lists for r in rows if r.get("in_deck")),
+        "total": len(names),
+    })
+    return render(request, "decks/popular.html", context)

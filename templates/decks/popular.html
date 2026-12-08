@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}{{ deck.name }}: popular cards{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</nav>
+<div class="pagehead">
+  <div><h1>Popular with {% for c in commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}this commander{% endfor %}</h1>
+  {% if fetched %}<p class="note">From <a href="{{ edhrec_url }}" rel="noopener" target="_blank">EDHREC</a>: the share of decks with this commander that run each card. Checked {{ fetched|date:"M j, H:i" }} · <a href="?show={{ show }}&refresh=1">check again</a>. This deck has {{ in_deck_count }} of the {{ total }} cards listed.</p>{% endif %}</div>
+</div>
+{% if not commanders %}
+<p class="muted">Pick this deck's commander first.</p>
+{% elif error %}
+<div class="notice warn"><p>{{ error }}</p></div>
+{% else %}
+{% if owned_missing %}
+<section class="notice ownedpop">
+  <p><b>You own {{ owned_missing|length }}{% if owned_missing|length == 24 %}+{% endif %} popular card{{ owned_missing|length|pluralize }} this deck doesn't run</b></p>
+  <div class="poprow">{% for r in owned_missing %}{% url 'cards:detail' r.card.pk as u %}<a class="popchip" href="{{ u }}" data-panel="{{ u }}panel/">{{ r.name }} <small>{{ r.share }}%</small></a>{% endfor %}</div>
+</section>
+{% endif %}
+<div class="seg popseg" role="group" aria-label="Show">
+  <a href="?show=missing" {% if show == "missing" %}aria-current="true"{% endif %}>Not in the deck</a>
+  <a href="?show=owned" {% if show == "owned" %}aria-current="true"{% endif %}>I own</a>
+  <a href="?show=all" {% if show == "all" %}aria-current="true"{% endif %}>Everything</a>
+</div>
+{% for heading, rows in lists %}
+<section class="popgroup">
+  <h2 class="fmt-title">{{ heading }} · {{ rows|length }}</h2>
+  <ul class="cardgrid popgrid">
+    {% for r in rows %}
+    <li>
+      {% if r.card %}{% url 'cards:detail' r.card.pk as u %}<a href="{{ u }}" title="{{ r.name }}" data-panel="{{ u }}panel/">{% card_img r.card.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="{{ r.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ r.name }}</span>{% endif %}</a>{% else %}<span class="noimg">{{ r.name }}</span>{% endif %}
+      {% if r.share is not None %}<span class="pprice" title="{{ r.decks }} of {{ r.of }} decks">{{ r.share }}%</span>{% endif %}
+      {% if r.owned %}<b class="pown" title="You own {{ r.owned }}">{{ r.owned }}</b>{% endif %}
+      <span class="cap">{{ r.name }}{% if r.in_deck %} <span class="badge own">in deck</span>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% empty %}
+<p class="muted">Nothing to show here.</p>
+{% endfor %}
+{% endif %}
+{% endblock %}
