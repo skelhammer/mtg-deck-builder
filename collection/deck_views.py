@@ -692,3 +692,16 @@ def deck_popular(request, pk):
         "total": len(names),
     })
     return render(request, "decks/popular.html", context)
+
+
+def deck_upgrades(request, pk):
+    """Owned cards that do a deck card's job for the same mana or less and are played far more."""
+    from .upgrades import better_options
+
+    deck = _get_deck(request, pk)
+    slots = list(deck.slots.select_related("card", "card__default_printing"))
+    include_used = request.GET.get("used") == "1"
+    return render(request, "decks/upgrades.html", {
+        "deck": deck, "include_used": include_used,
+        "swaps": better_options(deck, slots, deck_identity(deck), include_used=include_used),
+    })

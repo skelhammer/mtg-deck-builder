@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}{{ deck.name }}: better options{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</nav>
+<div class="pagehead"><div><h1>Better options from your collection</h1>
+<p class="note">Cards you own that do the same job (ramp, card draw, removal…) for the same mana or less, and that far more Commander decks play (EDHREC rank). Popularity isn't everything: read both cards before swapping.</p></div></div>
+<div class="seg popseg" role="group" aria-label="Which cards">
+  <a href="?" {% if not include_used %}aria-current="true"{% endif %}>Spare cards only</a>
+  <a href="?used=1" {% if include_used %}aria-current="true"{% endif %}>Include cards in other decks</a>
+</div>
+{% if swaps %}
+<ul class="swaps">
+  {% for s in swaps %}
+  <li class="swap">
+    {% url 'cards:detail' s.out.pk as uo %}{% url 'cards:detail' s.in.pk as ui %}
+    <a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.out.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><b>{{ s.out.name }}</b><small>rank {{ s.out_rank|default:"unranked" }} · {{ s.out.mana_cost|mana }}</small></span></a>
+    <span class="swaparrow" aria-label="could become">→</span>
+    <a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.in.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><b>{{ s.in.name }}</b><small>rank {{ s.in_rank }} · {{ s.in.mana_cost|mana }}</small></span></a>
+    <div class="swapinfo">
+      <span>{{ s.jobs|join:", " }}</span>
+      {% if s.spare > 0 %}<span class="ok">you have {{ s.spare }} spare</span>{% else %}<span class="warn">all yours are in {{ s.decks|join:", " }}</span>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">Nothing clearly better in your collection for this deck's jobs. Try <a href="{% url 'decks:popular' deck.pk %}">popular cards</a> or <a href="{% url 'cards:search' %}?role=ramp&owned=1">searching your cards by job</a>.</p>
+{% endif %}
+{% endblock %}

@@ -35,8 +35,12 @@ ROLES = [
     Role("answers-artifact", "Artifact answers", ("removal-artifact",), skip_tags=("removal-bounce",)),
     Role("answers-enchantment", "Enchantment answers", ("removal-enchantment",), skip_tags=("removal-bounce",)),
     Role("answers-planeswalker", "Planeswalker answers", ("removal-planeswalker",), skip_tags=("removal-bounce",)),
-    # Not shown: used by the mana check's cheap card draw count.
+    # Not shown: used by the mana check's cheap card draw count, and to match removal with removal of the same kind.
     Role("cantrip", "Cantrips", ("cantrip",)),
+    Role("counter", "Counterspells", ("counterspell",)),
+    Role("spot", "Targeted removal", ("spot-removal",)),
+    Role("answers-creature", "Creature answers", ("removal-creature",), skip_tags=("removal-bounce",)),
+    Role("answers-land", "Land answers", ("removal-land",)),
     Role("land-denial", "Mass land denial", ("mass-land-denial",), spells_only=False, skip_types=("Planeswalker",)),
     Role("extra-turns", "Extra turns", ("extra-turn",), spells_only=False),
 ]
