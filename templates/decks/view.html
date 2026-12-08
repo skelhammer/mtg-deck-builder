@@ -66,7 +66,7 @@
           </div>
         </details>
         {% if deck.source_binder %}<form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ deck.source_binder }}"><button class="btn" type="submit" title="Match the cards now in the “{{ deck.source_binder }}” binder">Update from binder</button></form>{% endif %}
-        <button class="btn primary" type="button" data-copy="#deckText"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy list</button>
+        <button class="btn primary" type="button" data-copy="#deckText" data-copied="Deck list copied"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy list</button>
       </div>
     </div>
 
@@ -375,6 +375,18 @@
       <div class="infogrid">
         {% if check.problems or check.allowed %}{% include "decks/_rules.html" with hover=True %}{% else %}<section class="notice ok-box"><b>Legal in {{ deck.format.name }}.</b></section>{% endif %}
 
+        <section class="sbox sharebox" id="share">
+          <h2>Share</h2>
+          {% if deck.share_token %}{% url 'shared_deck' deck.share_token as share_path %}
+          <p>Anyone with this link can see the deck (not your collection), without logging in. Other players here see it on Explore.</p>
+          <p class="sharelink"><input type="text" readonly value="{{ request.scheme }}://{{ request.get_host }}{{ share_path }}" id="shareUrl" aria-label="Share link"><button class="btn sm" type="button" data-copy="#shareUrl" data-copied="Link copied">Copy link</button> <a class="linkbtn" href="{{ share_path }}" target="_blank" rel="noopener">Open</a></p>
+          <form method="post" action="{% url 'decks:share' deck.pk %}">{% csrf_token %}<input type="hidden" name="share" value="off"><button class="btn sm" type="submit">Stop sharing</button></form>
+          {% else %}
+          <p>Make a link to show this deck to friends: cards, pictures, curve and price, no login needed. Players on this server will also see it on Explore and can copy it.</p>
+          <form method="post" action="{% url 'decks:share' deck.pk %}">{% csrf_token %}<input type="hidden" name="share" value="on"><button class="btn primary sm" type="submit">Share this deck</button></form>
+          {% endif %}
+        </section>
+
         {% if check.bracket %}
         <section class="sbox">
           <h2>Bracket</h2>
@@ -430,7 +442,7 @@
         </section>
 
         <section class="sbox">
-          <h2>Deck list <button class="linkbtn" type="button" data-copy="#deckText">Copy</button></h2>
+          <h2>Deck list <button class="linkbtn" type="button" data-copy="#deckText" data-copied="Deck list copied">Copy</button></h2>
           <p class="note">Paste it into Moxfield, Archidekt or this app's <a href="{% url 'decks:paste' %}">paste screen</a>.</p>
           <pre class="pre" id="deckText">{{ text }}</pre>
         </section>

@@ -94,6 +94,9 @@ class Deck(models.Model):
     # The ManaBox binder this deck is imported from, if any. Re-importing that
     # binder updates the deck's cards.
     source_binder = models.CharField(max_length=100, blank=True)
+    # Set while the deck is shared: anyone with /s/<token>/ can see it, and it shows on
+    # other players' Explore page. Turning sharing off clears it, so old links stop working.
+    share_token = models.UUIDField(null=True, blank=True, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

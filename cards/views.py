@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
 from django.db.models import Case, F, Max, Q, Sum, Value, When
 from django.db.models.functions import Least
@@ -194,6 +195,7 @@ def panel(request, oracle_id):
 SIZES = {"small", "normal", "large", "art_crop"}
 
 
+@login_not_required  # card pictures are public (Scryfall's); shared deck pages show them
 def image(request, scryfall_id, size, face):
     if size not in SIZES:
         raise Http404
@@ -209,6 +211,7 @@ def image(request, scryfall_id, size, face):
     return response
 
 
+@login_not_required
 def token_image(request, scryfall_id, size):
     if size not in SIZES:
         raise Http404

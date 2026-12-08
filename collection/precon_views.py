@@ -35,6 +35,14 @@ def _with_owned(precons, user):
 
 def explore(request):
     q = request.GET.get("q", "").strip()
+    shared_count = Deck.objects.filter(share_token__isnull=False).exclude(owner=request.user).count()
+    if request.GET.get("tab") == "players":
+        from .share_views import players_decks
+
+        return render(request, "decks/explore.html", {
+            "tab": "players", "q": q, "decks": players_decks(request.user, q), "shared_count": shared_count,
+            "total": Precon.objects.count(),
+        })
     kind = request.GET.get("kind", "")
     sort = request.GET.get("sort", "new")
     if sort not in SORTS:
@@ -59,7 +67,7 @@ def explore(request):
     params.pop("page", None)
     return render(request, "decks/explore.html", {
         "page": page, "q": q, "kind": kind, "sort": sort, "sorts": SORTS, "kinds": kinds,
-        "total": Precon.objects.count(), "query": params.urlencode(),
+        "total": Precon.objects.count(), "query": params.urlencode(), "tab": "precons", "shared_count": shared_count,
     })
 
 

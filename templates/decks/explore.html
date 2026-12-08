@@ -7,10 +7,38 @@
 <div class="pagehead">
   <div>
     <h1>Explore</h1>
-    <p class="muted">Every precon deck ever sold: {{ total|default:0 }} of them, from Commander decks to Secret Lair drops. Copy one to your decks, or add one you bought to your collection.</p>
+    <p class="muted">{% if tab == "players" %}Decks the other players here share. Open one to see it, or copy it to your decks.{% else %}Every precon deck ever sold: {{ total|default:0 }} of them, from Commander decks to Secret Lair drops. Copy one to your decks, or add one you bought to your collection.{% endif %}</p>
   </div>
 </div>
-{% if not total %}
+<nav class="xtabs" aria-label="What to explore">
+  <a href="{% url 'decks:explore' %}"{% if tab != "players" %} aria-current="page"{% endif %}>Precons</a>
+  <a href="{% url 'decks:explore' %}?tab=players"{% if tab == "players" %} aria-current="page"{% endif %}>Players' decks <b>{{ shared_count }}</b></a>
+</nav>
+{% if tab == "players" %}
+<form method="get" class="xfilters" role="search">
+  <input type="hidden" name="tab" value="players">
+  <input type="search" name="q" value="{{ q }}" placeholder="Deck name, player, or a card in it" aria-label="Search players' decks">
+  <button class="btn primary" type="submit">Search</button>
+</form>
+{% if decks %}
+<ul class="decklist">
+  {% for d in decks %}
+  <li>
+    <a class="deckcard" href="{% url 'shared_deck' d.share_token %}">
+      {% with d.commanders|first as cmd %}{% if cmd and cmd.default_printing and cmd.default_printing.images %}{% card_img cmd.default_printing "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}{% endwith %}
+      <span class="body">
+        <strong><span>{{ d.name }}</span></strong>
+        <span class="muted small">{{ d.owner.username }} · {{ d.format.name }}{% for c in d.commanders %} · {{ c.name }}{% endfor %}</span>
+        <span class="small">{{ d.cards|default:0 }} cards · updated {{ d.updated_at|date:"M j" }}</span>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="notice"><p>{% if q %}No shared deck matches.{% else %}No one else is sharing a deck yet. To share one of yours, open it and use Share on its Info tab.{% endif %}</p></div>
+{% endif %}
+{% elif not total %}
 <div class="notice"><p>The precon list hasn't been loaded yet. It loads with the next card-data update, or run <code>manage.py sync_precons</code>.</p></div>
 {% else %}
 <form method="get" class="xfilters" role="search">

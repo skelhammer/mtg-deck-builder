@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}{{ deck.name }}{% endblock %}
+{% block main_class %}page wide{% endblock %}
+{% block content %}
+<section class="panel xhead">
+  {% if cover and cover.images %}{% card_img cover "art_crop" 0 as src %}<img class="xart" src="{{ src }}" alt="" aria-hidden="true">{% endif %}
+  <div class="xbody">
+    <h1>{{ deck.name }} <span class="pips">{% for c in identity %}{{ c|pip }}{% endfor %}</span></h1>
+    <p class="muted">Shared by {{ deck.owner.username }} · {{ deck.format.name }} · {{ total }} cards{% if prices.usd %} · about {{ prices.usd|usd }}{% endif %}{% if deck.target_bracket %} · bracket {{ deck.target_bracket }}{% endif %}</p>
+    <div class="actions">
+      <button class="btn" type="button" data-copy="#deckText">Copy list</button>
+      {% if user.is_authenticated %}
+        {% if mine %}<a class="btn" href="{% url 'decks:view' deck.pk %}">Open in your decks</a>
+        {% else %}<form method="post" action="{% url 'shared_copy' deck.share_token %}">{% csrf_token %}<button class="btn primary" type="submit">Copy to my decks</button></form>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+</section>
+<div class="sharecharts">
+  <div class="sbox"><h2>Mana curve</h2>
+    <div class="curve">{% for b in charts.bars %}<div class="cb" style="height:{{ b.height }}px" title="{{ b.count }} card{{ b.count|pluralize }} at mana value {{ b.label }}"><em>{{ b.count|default:"" }}</em><span>{{ b.label }}</span></div>{% endfor %}</div>
+  </div>
+  <div class="sbox"><h2>Colors</h2>
+    <div class="pie-wrap"><div class="pie" style="background:{{ charts.pie }}" title="Mana symbols by color"></div>
+      <div class="note">{% for s in charts.shares %}<div>{{ s.color|pip }} {{ s.percent }}%</div>{% empty %}colorless{% endfor %}</div>
+    </div>
+  </div>
+</div>
+{% for g in shown %}
+<h2 class="fmt-title">{{ g.name }} · {{ g.count }}</h2>
+<ul class="cardgrid">
+  {% for s in g.slots %}{% url 'cards:detail' s.card_id as detail_url %}
+  <li{% if s.foil %} class="foil"{% endif %}>
+    <a href="{% if user.is_authenticated %}{{ detail_url }}{% else %}#{% endif %}"{% if user.is_authenticated %} data-panel="{{ detail_url }}panel/"{% endif %} title="{{ s.card.name }}"{% if s.foil %} class="foilfx{% if s.foil == 'etched' %} etched{% endif %}" data-foil="{{ s.foil }}"{% endif %}>
+      {% if s.printing and s.printing.images %}{% card_img s.printing "normal" 0 as src %}<img src="{{ src }}" alt="{{ s.card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ s.card.name }}</span>{% endif %}
+    </a>
+    {% if s.quantity > 1 %}<b class="pqty">×{{ s.quantity }}</b>{% endif %}
+    {% if s.price is not None %}<span class="pprice">{{ s.price|usd }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endfor %}
+<h2 class="fmt-title">Deck list</h2>
+<pre class="pre" id="deckText">{{ text }}</pre>
+{% if not user.is_authenticated %}<p class="hint">Made with MTG Deck Builder.</p>{% endif %}
+{% endblock %}

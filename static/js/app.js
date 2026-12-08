@@ -277,6 +277,28 @@
     });
   }
   bindCards(document);
+  /* Copy buttons: data-copy names the element whose text (or value) to copy. Over plain http
+     (a phone on the home network) the clipboard API is off, so copy through a hidden text box. */
+  function copyText(text, done) {
+    const fallback = () => {
+      const t = document.createElement("textarea");
+      t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.append(t); t.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+      t.remove();
+      toast(ok ? done : "Couldn't copy: select the text instead");
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => toast(done), fallback);
+    else fallback();
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-copy]");
+    if (!b) return;
+    const src = $(b.dataset.copy);
+    if (!src) return;
+    copyText((src.value !== undefined ? src.value : src.textContent).trim(), b.dataset.copied || "Copied");
+  });
   /* For page scripts (the playtester): show a card's details in the pop-up. */
   window.mtgOpenCard = url => { browse = null; if (modal) { $(".mnav", modal).hidden = true; fillDeckBar(null); } openCard(url); };
 
@@ -600,10 +622,6 @@
       if (open) { const first = $("select, input", filters); if (first && matchMedia("(hover: hover)").matches) first.focus({ preventScroll: true }); }
     });
 
-    $$("[data-copy]", deck).forEach(b => b.addEventListener("click", () => {
-      const src = $(b.dataset.copy);
-      navigator.clipboard.writeText(src.textContent.trim()).then(() => toast(b.dataset.copied || "Deck list copied"), () => toast("Couldn't copy: select the text instead"));
-    }));
 
     /* Sample hand: shuffle the main deck (no commander, no sideboard), draw 7, London mulligan, draw. */
     const handOut = $("[data-hand-out]", deck), handInfo = $("[data-hand-info]", deck);
