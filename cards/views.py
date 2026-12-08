@@ -162,6 +162,7 @@ def card_context(request, card):
         "owned_by_printing": _owned_by_printing(owned),
         "formats": [(profile, card.legality(profile.legality_key)) for profile in FormatProfile.objects.all()],
         "tags": OracleTag.objects.filter(cardtag__card=card).order_by("slug"),
+        "rulings": list(card.rulings.all()),
         "decks": card.deck_slots.filter(deck__owner=request.user).select_related("deck"),
         "wishlist_names": list(request.user.wishlists.values_list("name", flat=True)),
         "arena_count": owned_on_arena(request.user, card) if card.arena_rarity else 0,

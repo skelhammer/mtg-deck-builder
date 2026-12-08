@@ -1006,3 +1006,9 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .setcards li.missing:hover img { filter: none; }
 @media (max-width: 600px) { .setlist a { grid-template-columns: 28px minmax(0, 1fr) 56px; } .setlist .setbar { grid-column: 2 / -1; grid-row: 2; } }
 .seg .rar { margin-right: 6px; }
+
+/* Rulings */
+.rulings { margin-top: 16px; }
+.rulings ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.rulings li { padding-left: 12px; border-left: 2px solid var(--line); }
+.rulings p { margin: 0 0 2px; line-height: 1.5; }

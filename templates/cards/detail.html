@@ -54,6 +54,12 @@
     {% else %}<p class="muted">No tags.</p>{% endif %}
   </section>
 </div>
+{% if rulings %}
+<section class="panel rulings">
+  <h2>Rulings <span class="muted small">{{ rulings|length }}</span></h2>
+  <ul>{% for r in rulings %}<li><p>{{ r.comment|mana }}</p><small class="muted">{{ r.published_at|date:"M j, Y" }}{% if r.source == "scryfall" %} · Scryfall note{% endif %}</small></li>{% endfor %}</ul>
+</section>
+{% endif %}
 
 <section>
   <div class="results-head"><h2 style="margin:0">Printings and prices</h2><span class="note">{{ printings|length }} printing{{ printings|length|pluralize }} · retail prices from Scryfall{% if printing.prices_as_of %}, {{ printing.prices_as_of|date:"M j, Y" }}{% endif %}</span></div>

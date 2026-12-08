@@ -19,12 +19,13 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
-from .models import Card, CardTag, OracleTag, Printing, Set, SyncLog
+from .models import Card, CardTag, OracleTag, Printing, Ruling, Set, SyncLog
 from .scryfall import ScryfallClient, iter_jsonl
 
 log = logging.getLogger(__name__)
 
 BULK_TYPES = ("oracle_cards", "default_cards", "oracle_tags")
+OPTIONAL_BULK_TYPES = ("rulings",)  # downloaded when Scryfall lists it; the sync works without it
 SOURCE = "scryfall"
 BATCH = 1000
 STALE_AFTER = timedelta(hours=2)
@@ -253,6 +254,22 @@ def import_arena_rarities(path, progress=None):
     return sum(1 for oid in current if oid in lowest)
 
 
+@transaction.atomic
+def import_rulings(path, progress=None):
+    """Replace every card's rulings with the ones in Scryfall's rulings file."""
+    if progress:
+        progress("Importing rulings")
+    known = {str(pk) for pk in Card.objects.values_list("oracle_id", flat=True)}
+    rows = [
+        Ruling(card_id=r["oracle_id"], source=r.get("source", ""), published_at=_date(r.get("published_at")), comment=r.get("comment", ""))
+        for r in iter_jsonl(path)
+        if r.get("oracle_id") in known and r.get("comment")
+    ]
+    Ruling.objects.all().delete()
+    Ruling.objects.bulk_create(rows, batch_size=5000)
+    return len(rows)
+
+
 def import_sets(client, progress=None):
     """Store Scryfall's set list: names, types, release dates and icons."""
     if progress:
@@ -396,7 +413,7 @@ def run_sync(sync_log, client=None, force=False):
         missing = [t for t in BULK_TYPES if t not in index]
         if missing:
             raise RuntimeError(f"Scryfall bulk index is missing {', '.join(missing)}")
-        versions = {t: index[t]["updated_at"] for t in BULK_TYPES}
+        versions = {t: index[t]["updated_at"] for t in BULK_TYPES + OPTIONAL_BULK_TYPES if t in index}
         if not force and versions == _last_versions():
             sync_log.status = SyncLog.Status.SUCCESS
             sync_log.message = "Already up to date"
@@ -405,7 +422,7 @@ def run_sync(sync_log, client=None, force=False):
 
         folder = settings.DATA_DIR / "scryfall"
         paths = {}
-        for bulk_type in BULK_TYPES:
+        for bulk_type in [t for t in BULK_TYPES + OPTIONAL_BULK_TYPES if t in index]:
             entry = index[bulk_type]
             url = entry.get("jsonl_download_uri") or entry.get("download_uri")
             name = entry.get("name", bulk_type)
@@ -429,6 +446,8 @@ def run_sync(sync_log, client=None, force=False):
         except Exception as exc:  # the set list is a nice-to-have; cards still sync without it
             log.warning("Set list not updated: %s", exc)
         taggings = import_oracle_tags(paths["oracle_tags"], progress)
+        if "rulings" in paths:
+            import_rulings(paths["rulings"], progress)
 
         sync_log.status = SyncLog.Status.SUCCESS
         sync_log.rows_changed = cards + printings + taggings

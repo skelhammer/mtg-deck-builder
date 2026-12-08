@@ -204,3 +204,18 @@ class Set(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Ruling(models.Model):
+    """An official ruling or note on a card (Scryfall's rulings file)."""
+
+    card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name="rulings")
+    source = models.CharField(max_length=20, blank=True)  # wotc / scryfall
+    published_at = models.DateField(null=True, blank=True)
+    comment = models.TextField()
+
+    class Meta:
+        ordering = ["published_at", "pk"]
+
+    def __str__(self):
+        return self.comment[:60]

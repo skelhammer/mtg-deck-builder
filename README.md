@@ -8,7 +8,7 @@ A self-hosted Commander deck builder that knows every Magic: The Gathering card,
 
 - **Every card, offline.** A *Sync card data* button downloads Scryfall's daily bulk files (about 110 MB compressed) and loads roughly 35,000 cards, 105,000 paper printings and 230,000 community tags into PostgreSQL in about a minute.
 - **Card search** by name (typo-tolerant), rules text, type, color identity, mana value, format legality, Scryfall Tagger tags (e.g. `ramp`, `board-wipe`, including sub-tags), price and Game Changer status.
-- **Card pages** with Oracle text, legality, tags and every paper printing with its retail price and the date of that price.
+- **Card pages** with Oracle text, legality, tags, official rulings and every paper printing with its retail price and the date of that price.
 - **Image cache.** Card images are fetched once from Scryfall's CDN and served from disk after that.
 - **Collection import from ManaBox.** Upload a CSV export (whole collection or one binder) and see what will be added, changed or removed before anything is saved. Re-importing the same file never doubles anything; rows that don't match a card can be fixed by hand, and the fix is remembered.
 - **Binders become decks.** Tick which ManaBox binders are decks during import; re-importing updates them.

@@ -33,3 +33,28 @@ class SetTests(DeckTestBase):
         self.assertEqual(wl.name, "Test Set: missing")
         self.assertEqual(wl.items.count(), self.total - 1)
         self.assertTrue(all(i.printing_id for i in wl.items.all()))
+
+
+class RulingTests(DeckTestBase):
+    def test_rulings_import_and_show(self):
+        import gzip
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from cards.models import Ruling
+        from cards.sync import import_rulings
+
+        rows = [
+            {"oracle_id": str(self.bolt.pk), "source": "wotc", "published_at": "2020-01-01", "comment": "It deals {1} damage less on Tuesdays."},
+            {"oracle_id": "00000000-0000-0000-0000-000000000000", "source": "wotc", "published_at": "2020-01-01", "comment": "Unknown card."},
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "rulings.jsonl.gz"
+            with gzip.open(path, "wt", encoding="utf-8") as fh:
+                fh.write("\n".join(json.dumps(r) for r in rows))
+            self.assertEqual(import_rulings(path), 1)
+            self.assertEqual(import_rulings(path), 1)  # replaced, not doubled
+        self.assertEqual(Ruling.objects.count(), 1)
+        page = self.client.get(reverse("cards:detail", args=[self.bolt.pk]))
+        self.assertContains(page, "less on Tuesdays")
