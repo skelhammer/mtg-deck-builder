@@ -179,3 +179,10 @@ COMMANDER_DECK_TARGETS = {
     "answers-enchantment": (3, 99),
     "answers-planeswalker": (3, 99),
 }
+
+# AI helper ("Ask"): runs the Claude Code command-line tool installed on this computer, signed in with
+# your own Claude account, so there's no API key and nothing extra to pay. Its built-in tools are turned
+# off: it only reads the deck and collection text the app hands it.
+AI_COMMAND = env("AI_COMMAND", "claude")
+AI_MODEL = env("AI_MODEL", "")  # empty: the command's own default model
+AI_TIMEOUT = int(env("AI_TIMEOUT", "300"))  # seconds

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Ask AI{% if deck %} · {{ deck.name }}{% endif %}{% endblock %}
+{% block extra_head %}{% if pending %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block content %}
+<nav class="crumbs">{% if deck %}<a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a>{% else %}<a href="{% url 'collection:list' %}">Collection</a>{% endif %} ›</nav>
+<div class="pagehead"><div><h1>Ask AI</h1>
+<p class="note">{% if deck %}Claude gets this deck's list, its rule problems and jobs, and the cards you own that could go in, then answers your question.{% else %}Claude gets your decks and the cards you aren't using, then answers your question.{% endif %} Card names in answers link to their pages.</p></div></div>
+
+{% if backends %}
+<form method="post" action="{% if deck %}{% url 'decks:ask_post' deck.pk %}{% else %}{% url 'collection:ask_post' %}{% endif %}" class="panel askform">{% csrf_token %}
+  <textarea name="question" rows="3" maxlength="2000" placeholder="Ask about {% if deck %}this deck{% else %}your cards{% endif %}…" aria-label="Your question" required {% if pending %}disabled{% endif %}></textarea>
+  <div class="row askrow">
+    {% if backends|length > 1 %}<label class="askvia">Answer with <select name="backend">{% for key, label in backends %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+    {% else %}<input type="hidden" name="backend" value="{{ backends.0.0 }}"><span class="note">Answered by {{ backends.0.1 }}</span>{% endif %}
+    <button class="btn primary" type="submit" {% if pending %}disabled{% endif %}>{% if pending %}Thinking…{% else %}Ask{% endif %}</button>
+  </div>
+  {% if not questions %}<div class="asktry">{% for s in suggestions %}<button type="button" class="chip" data-fill="{{ s }}">{{ s }}</button>{% endfor %}</div>{% endif %}
+</form>
+{% else %}
+<div class="notice"><p><b>No AI is set up on this computer yet.</b> Either works, and you can set up both:</p>
+<ul><li><b>Claude Code</b> on your Claude plan, nothing extra to pay: install it and sign in, then restart the app.</li>
+<li><b>The Anthropic API</b>, billed per question: run <code>ant auth login</code>, or put <code>ANTHROPIC_API_KEY=…</code> in <code>.env</code>, then restart the app.</li></ul></div>
+{% endif %}
+
+<ol class="asklist">
+{% for q in questions %}
+  <li class="askitem {{ q.status }}">
+    <div class="askq"><b>{{ q.question }}</b><span class="muted small">{{ q.created_at|date:"M j, g:i a" }}</span>
+      <form method="post" action="{% url 'collection:ask_delete' q.pk %}">{% csrf_token %}<button class="linkbtn small" type="submit" aria-label="Delete this question">Delete</button></form></div>
+    {% if q.status == "pending" %}<p class="muted thinking">Thinking… this page refreshes by itself.</p>
+    {% elif q.status == "failed" %}<p class="bad">{{ q.answer }}</p>
+    {% else %}<div class="aska">{{ q.html }}</div>{% endif %}
+  </li>
+{% endfor %}
+</ol>
+{% endblock %}

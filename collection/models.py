@@ -260,3 +260,26 @@ class ArenaCard(models.Model):
 
     def __str__(self):
         return f"{self.count}x {self.card.name}"
+
+
+class AiQuestion(models.Model):
+    """A question put to the AI helper about a deck (or the whole collection when there's no deck), and its answer."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Thinking"
+        DONE = "done", "Done"
+        FAILED = "failed", "Failed"
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ai_questions")
+    deck = models.ForeignKey(Deck, null=True, blank=True, on_delete=models.CASCADE, related_name="ai_questions")
+    question = models.TextField()
+    answer = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.question[:60]

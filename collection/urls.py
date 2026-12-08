@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import arena_views, views, wish_views
+from . import ai_views, arena_views, views, wish_views
 
 app_name = "collection"
 
@@ -18,6 +18,9 @@ urlpatterns = [
     path("import/<int:pk>/", views.import_preview, name="import_preview"),
     path("import/<int:pk>/cancel/", views.import_cancel, name="import_cancel"),
     path("warnings/", views.ownership_warnings, name="warnings"),
+    path("ask/", ai_views.ask_page, name="ask"),
+    path("ask/send/", ai_views.ask_post, name="ask_post"),
+    path("ask/<int:question_pk>/delete/", ai_views.ask_delete, name="ask_delete"),
     path("arena/", arena_views.arena_collection, name="arena"),
     path("arena/import/", arena_views.arena_import, name="arena_import"),
     path("wishlists/", wish_views.wishlist_index, name="wishlists"),

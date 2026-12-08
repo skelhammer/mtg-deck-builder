@@ -447,3 +447,12 @@
     }
   }
 })();
+
+// Ask AI: a suggested question fills the box.
+document.addEventListener("click", e => {
+  const chip = e.target.closest("[data-fill]");
+  if (!chip) return;
+  const box = chip.closest("form").querySelector("textarea");
+  box.value = chip.dataset.fill;
+  box.focus();
+});

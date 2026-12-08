@@ -14,6 +14,7 @@ A self-hosted Commander deck builder that knows every Magic: The Gathering card,
 - **Binders become decks.** Tick which ManaBox binders are decks during import; re-importing updates them.
 - **Decks.** Create a deck, paste a list from MTG Arena / Moxfield / plain text, or build it card by card. Decks are grouped by type, with a text view for the table and an image view.
 - **MTG Arena too.** Import your Arena collection beside the paper one. Arena decks (Historic Brawl, Historic, Standard and more) show the wildcards left to craft by rarity.
+- **Ask AI.** Ask Claude about a deck or your cards; it sees the list, the rule problems and what you own, and card names in the answer link to their pages. Uses Claude Code on your Claude plan, or the Anthropic API, whichever you've set up.
 - **Wish lists.** ManaBox wish lists import; any card or a deck's missing cards can go on one, with prices.
 - **Ownership warnings.** "Sol Ring: own 2, used in 3 decks (A, B, C)". Mark a slot as a proxy when you share a card between decks on purpose; cards you don't own at all are flagged.
 - **Use it from your phone.** `python manage.py serve` runs the app on your home network and prints the address to open on your phone.

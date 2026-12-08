@@ -42,6 +42,7 @@
         <a class="btn" href="{% url 'decks:edit' deck.pk %}">Edit</a>
         {% if deck.format.has_commander and groups.Commander %}<a class="btn" href="{% url 'decks:popular' deck.pk %}" title="What other players run with this commander (EDHREC)">Popular cards</a>{% endif %}
         <a class="btn" href="{% url 'decks:upgrades' deck.pk %}" title="Owned cards that do the same jobs better">Better options</a>
+        <a class="btn" href="{% url 'decks:ask' deck.pk %}" title="Ask Claude about this deck">Ask AI</a>
         <details class="more">
           <summary class="btn" aria-label="More">More</summary>
           <div class="morelist">

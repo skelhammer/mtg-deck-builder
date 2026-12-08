@@ -11,7 +11,7 @@ A personal Commander deck builder for casual play that:
 3. Suggests synergy upgrades within a budget, preferring cards already owned, then cheap cards printed after the collection's newest card.
 4. Shows which spare cards are worth selling, at online and cash prices.
 
-Out of scope: paid APIs (including LLM APIs), hosting on a public server, competitive play.
+Out of scope: hosting on a public server, competitive play. Paid services are optional extras only; everything else works for $0.
 
 ## Decisions
 
@@ -19,9 +19,9 @@ Out of scope: paid APIs (including LLM APIs), hosting on a public server, compet
 | --- | --- |
 | Where it runs | A local web app on the owner's computer, opened in a browser. `manage.py serve` (waitress + WhiteNoise) makes it reachable from a phone on the same home network; the computer's own addresses are allowed automatically, so no address is ever written into the repo. |
 | Stack | Python 3.15, Django 6.1, PostgreSQL 18. Plain Django templates and one responsive stylesheet; no front-end framework. |
-| Cost | $0. Only free data downloads. Suggestions are rule-based, not AI. |
+| Cost | $0 to run. Only free data downloads; the deck tools are rule-based. The optional AI helper uses either the Claude Code tool on your Claude plan (no extra cost) or the Anthropic API (billed per question), whichever is set up. |
 | Card data refresh | Manual: a **Sync card data** button (or `manage.py sync_cards`), pressed after a set release or before pricing decisions. |
-| Offline | Everything works offline except sync, first-time image loads, Commander Spellbook lookups (cached per deck), and a commander's popular cards from EDHREC (cached a week; only the commander's name is sent). |
+| Offline | Everything works offline except sync, first-time image loads, Commander Spellbook lookups (cached per deck), and a commander's popular cards from EDHREC (cached a week; only the commander's name is sent), and Ask AI. |
 | Users | Login required on every page from day one. Collection and deck rows carry an `owner`, so a second player can get an account without a schema change. |
 | Formats | Rules live in `FormatProfile` rows, so Standard is a profile, not a rewrite. |
 | Hard-coding | Never hard-code legality, ban lists, or the Game Changer list: read them from synced data. Bracket limits are settings, not code. |
@@ -165,6 +165,7 @@ All local and rule-based, from synced data; only Commander Spellbook needs the n
 - **Popular cards:** what other players run with the commander, from EDHREC, marked owned and in the deck (`collection/edhrec.py`).
 - **Compare** two decks side by side, and **History**: the deck's cards are saved before each round of changes, with what changed and a way back (`collection/history.py`).
 - **MTG Arena:** a deck is played on paper or on Arena (Historic Brawl, Standard Brawl, Historic, Timeless and Alchemy are Arena-only formats). The Arena collection is a count per card (`ArenaCard`), imported from an Arena collection CSV and kept apart from the paper binders. One Arena copy serves every deck, so Arena decks never warn about sharing; they show the wildcards left to craft by rarity and flag cards that aren't on Arena (`collection/arena.py`). Brackets and Game Changers apply to Commander only.
+- **Ask AI:** a question about a deck (or the whole collection) goes to Claude with the deck's list, its rule problems and jobs, and the owned cards that could go in; card names in the answer link to their pages. Two ways in, chosen per question when both are set up: the Claude Code command on this computer (`claude -p` with its tools turned off, run from an empty folder, API keys removed from its environment so it uses the Claude plan) or the Anthropic API through the official SDK (`ant auth login` or `ANTHROPIC_API_KEY`). Answers run on a background thread and are kept per deck (`collection/ai.py`). The deck list and question are sent to Anthropic; nothing else leaves the computer.
 - **Wish lists:** cards wanted but not owned. ManaBox wish-list binders import into them, a deck can put what it's missing on its own list, and a bought card moves into a binder (`collection/wishlists.py`).
 - **Players:** everyone with a login keeps their own collection and decks; the Players page and card pages share counts only. Staff accounts add players.
 
