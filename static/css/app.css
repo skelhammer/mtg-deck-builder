@@ -505,7 +505,6 @@ form.cancel { text-align: right; margin-top: 6px; }
 .pprice.foil { background: linear-gradient(90deg, #8a5cf6, #3b8fd9); }
 .pown { right: -4px; top: -6px; min-width: 22px; text-align: center; background: var(--ok); color: #06210f; font-size: 12px; padding: 1px 7px; border-radius: 999px; box-shadow: var(--sh1); }
 .cardgrid .cap a { color: var(--muted); }
-@media (hover: hover) { .cardgrid li:hover .pprice, .cardgrid li:hover .pown, .cardgrid li:hover .pqty { opacity: 0; } }
 
 /* ---------- card page: art banner and printings ---------- */
 .arthero { --fr: var(--C); position: relative; border-radius: 16px; overflow: hidden; min-height: 210px; margin-bottom: 18px; display: flex; align-items: flex-end; background: linear-gradient(160deg, color-mix(in srgb, var(--fr) 35%, var(--bg2)), var(--bg2)); box-shadow: var(--sh2); }
