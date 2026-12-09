@@ -21,7 +21,7 @@ class VersionTests(DeckTestBase):
     def test_lists_every_version_to_look_at(self):
         page = self.versions()
         self.assertContains(page, "2 versions")
-        self.assertContains(page, "Old Set (OLD)")
+        self.assertContains(page, "Old Set · OLD")
         self.assertContains(page, "data-version-show", count=2)
         self.assertNotContains(page, "data-close-modal")
 
@@ -49,7 +49,7 @@ class VersionTests(DeckTestBase):
         deck = self.deck("Burn", self.bolt)
         slot = DeckSlot.objects.get(deck=deck)
         page = self.versions(slot=slot.pk, locked="1")
-        self.assertContains(page, "Unlock the deck")
+        self.assertContains(page, "Unlock the deck to change")
         self.assertNotContains(page, "data-close-modal")
 
     def test_switch_a_collection_copy_merges_with_a_matching_row(self):
@@ -85,3 +85,15 @@ class VersionTests(DeckTestBase):
         slot.save()
         printings = self.versions(slot=slot.pk).context["printings"]
         self.assertEqual(printings[0], self.old)
+
+    def test_edit_page_picks_the_version_from_pictures(self):
+        mine = self.own(self.bolt, qty=1, location="Box")
+        url = reverse("collection:copy_edit", args=[mine.pk])
+        page = self.client.get(url)
+        self.assertContains(page, "Change version")
+        self.assertContains(page, 'data-pick="%s"' % OLD_BOLT)
+        self.assertContains(page, '<dialog class="vpickbox"')
+        self.assertNotContains(page, "<select name=\"printing\"")
+        self.client.post(url, {"printing": OLD_BOLT, "quantity": 1, "condition": mine.condition, "finish": "nonfoil",
+                               "language": mine.language, "location": "Box"})
+        self.assertEqual(OwnedCopy.objects.get(owner=self.user, printing__card=self.bolt).printing_id, self.old.pk)

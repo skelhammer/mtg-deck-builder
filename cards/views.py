@@ -245,7 +245,7 @@ def versions(request, oracle_id):
         "card": card, "printings": printings, "total": card.printings.count(), "slot": slot, "copy": copy,
         "pick": bool(mine) and not locked, "locked": locked, "current": current,
         "current_finish": mine.finish if mine else "", "quantity": mine.quantity if mine else 0, "owned": owned,
-        "next": nxt if nxt.startswith("/") and not nxt.startswith("//") else "",
+        "post_next": "view" if slot else (nxt if nxt.startswith("/") and not nxt.startswith("//") else ""),
     })
 
 

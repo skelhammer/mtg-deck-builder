@@ -24,7 +24,7 @@ class OwnedCopyForm(forms.ModelForm):
     class Meta:
         model = OwnedCopy
         fields = ["printing", "quantity", "condition", "finish", "language", "location"]
-        widgets = {"quantity": forms.NumberInput(attrs={"min": 0})}
+        widgets = {"quantity": forms.NumberInput(attrs={"min": 0}), "printing": forms.HiddenInput}
         labels = {"location": "Binder", "printing": "Version"}
         help_texts = {"quantity": "Set to 0 to remove these copies."}
 

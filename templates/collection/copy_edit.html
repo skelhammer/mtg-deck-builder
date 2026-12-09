@@ -5,11 +5,14 @@
 {% block content %}
 <p class="crumbs"><a href="{% url 'collection:list' %}">Collection</a> ›</p>
 <div class="editcopy">
-  {% card_img copy.printing "normal" 0 as src %}
-  {% if src %}<img src="{{ src }}" alt="{{ copy.printing.card.name }}" width="244" height="340">{% endif %}
+  <div class="ecpic">
+    {% card_img original.printing "normal" 0 as src %}
+    {% if src %}<img src="{{ src }}" alt="{{ card.name }}" width="244" height="340" data-version-img>{% endif %}
+    {% if printings|length > 1 %}<button class="btn" type="button" data-version-toggle aria-haspopup="dialog" aria-controls="versionPick">Change version</button>{% endif %}
+  </div>
   <div>
-    <h1>{{ copy.printing.card.name }}</h1>
-    <p class="muted">{{ copy.printing.set_name }} ({{ copy.printing.set_code|upper }} #{{ copy.printing.collector_number }}) · {{ copy.printing|price_for:copy.finish|usd }} each</p>
+    <h1>{{ card.name }}</h1>
+    <p class="muted"><span data-version-label>{{ original.printing.set_name }} ({{ original.printing.set_code|upper }} #{{ original.printing.collector_number }})</span> · {{ original.printing|price_for:original.finish|usd }} each</p>
     <form method="post" class="stack">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
@@ -18,5 +21,12 @@
       <div class="row"><button class="btn primary" type="submit">Save</button> <a href="{{ next|default:'/collection/' }}">Cancel</a></div>
     </form>
   </div>
+  {% if printings|length > 1 %}
+  <dialog class="vpickbox" id="versionPick" aria-label="Pick the version you have">
+    <header class="vhead"><h3>Pick the version you have</h3>{% if printings|length > 12 %}<input type="search" class="vfilter" data-vfilter placeholder="Filter sets" aria-label="Filter versions by set">{% endif %}
+      <button class="iconbtn" type="button" data-version-close aria-label="Close" title="Close (Esc)">✕</button></header>
+    {% include "cards/_version_tiles.html" with mode="pick" finish=original.finish %}
+  </dialog>
+  {% endif %}
 </div>
 {% endblock %}

@@ -353,8 +353,8 @@
       const fresh = t.querySelector(".mcard");
       if (!fresh) return;
       $(".mcard", slot).replaceWith(fresh);
-      $$(".vrow.current", slot).forEach(r => r.classList.remove("current"));
-      show.closest(".vrow").classList.add("current");
+      $$(".vtile.current", slot).forEach(r => r.classList.remove("current"));
+      show.closest(".vtile").classList.add("current");
       const btn = $("[data-versions]", fresh);
       if (btn) btn.setAttribute("aria-expanded", "true");
       $(".mbox", modal).scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" });
@@ -363,7 +363,33 @@
   document.addEventListener("input", e => {
     if (!e.target.matches("[data-vfilter]")) return;
     const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
-    $$(".vrow", e.target.closest(".mversions")).forEach(r => { r.hidden = !words.every(w => r.dataset.vtext.includes(w)); });
+    $$(".vtile", e.target.closest(".mversions, .vpickbox")).forEach(r => { r.hidden = !words.every(w => r.dataset.vtext.includes(w)); });
+  });
+
+  /* The edit page: Change version opens the pictures; picking one fills the form (Save keeps it). */
+  document.addEventListener("click", e => {
+    const t = e.target.closest && e.target.closest("[data-version-toggle]");
+    if (t) {
+      const dlg = document.getElementById(t.getAttribute("aria-controls"));
+      if (dlg && dlg.showModal) { dlg.showModal(); const f = $(".vfilter", dlg); if (f && !matchMedia("(pointer: coarse)").matches) f.focus(); }
+      return;
+    }
+    const shut = e.target.closest && e.target.closest("[data-version-close]");
+    if (shut) { shut.closest("dialog").close(); return; }
+    if (e.target.matches && e.target.matches("dialog.vpickbox")) { e.target.close(); return; }  // a click on the backdrop
+    const pick = e.target.closest && e.target.closest("[data-pick]");
+    if (!pick) return;
+    const form = $("form.stack"), field = form && form.querySelector('[name="printing"]');
+    if (!field) return;
+    field.value = pick.dataset.pick;
+    const img = $("[data-version-img]"), label = $("[data-version-label]");
+    if (img && pick.dataset.img) img.src = pick.dataset.img;
+    if (label) label.textContent = pick.dataset.label;
+    $$(".vtile.current").forEach(r => r.classList.remove("current"));
+    pick.closest(".vtile").classList.add("current");
+    const dlg = pick.closest("dialog");
+    if (dlg) dlg.close();
+    toast("Version picked: press Save to keep it");
   });
 
   /* ---- editing in place: forms marked data-live post in the background and swap in the new page ---- */

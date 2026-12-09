@@ -1546,31 +1546,25 @@ main:has(.dlgroup):not(:has(.decklist > li:not(.findoff))) .dnone { display: blo
 .vhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .vhead h3 { margin: 0; font-size: 16px; }
 .vfilter { flex: 1 1 200px; max-width: 340px; }
-.mversions > .note { margin: 6px 0 10px; }
-.vlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 8px; }
-.vrow { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; padding: 8px; border-radius: 14px; background: var(--bg2); box-shadow: 0 0 0 1px var(--line); }
-.vrow.current { box-shadow: 0 0 0 2px var(--gold); }
-.vimg { position: relative; display: block; width: 72px; aspect-ratio: 488 / 680; padding: 0; border: 0; border-radius: 5px; overflow: hidden; background: var(--raise); cursor: zoom-in; }
-.vimg img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.vimg .noimg { display: grid; place-items: center; height: 100%; font-size: 11px; color: var(--muted); }
-.vnum { position: absolute; left: 3px; bottom: 3px; padding: 1px 5px; border-radius: 999px; background: rgba(0, 0, 0, .8); color: #fff; font-size: 10.5px; font-weight: 700; }
-.vset { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 8px; border-radius: 8px; background: var(--raise); font-size: 13.5px; }
-.vset { flex-wrap: nowrap; }
-.vset b { flex: 0 1 auto; min-width: 0; }
-.vset small, .vset .seticon, .vown { flex: none; }
-.vset small { color: var(--muted); }
-.vset .seticon { width: 18px; height: 18px; }
-.vown { margin-left: auto; color: var(--ok); font-size: 11.5px; font-weight: 650; }
-.vfins { display: flex; gap: 8px; margin-top: 8px; }
-.vfins form { flex: 1; display: flex; margin: 0; }
-.vfin { flex: 1; display: grid; justify-items: center; gap: 1px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; }
-button.vfin { cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: background var(--t), box-shadow var(--t); }
-button.vfin:hover:not(:disabled) { background: var(--raise); box-shadow: inset 0 0 0 1px var(--line2); }
-.vfin.on { background: color-mix(in srgb, var(--gold) 15%, transparent); box-shadow: inset 0 0 0 1.5px var(--gold); }
-button.vfin:disabled { cursor: default; opacity: 1; }
-.vflabel { font-weight: 700; font-size: 13.5px; }
-.f-foil .vflabel, .f-etched .vflabel { background: linear-gradient(100deg, #ff7ac6, #f29a3a 35%, #e9c23c 60%, #7fd3ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.vcount { font-size: 18px; font-weight: 650; line-height: 1.2; color: var(--faint); font-variant-numeric: tabular-nums; }
-.vfin.on .vcount { color: var(--text); }
-.vprice { font-size: 13px; }
-.vprice small { color: var(--faint); }
+.mversions > .note { margin: 6px 0 0; }
+.vtiles { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px 10px; }
+.vtile form { margin: 0; }
+.vtbtn { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; border-radius: 4.75% / 3.5%; cursor: pointer; transition: transform .15s var(--ease), box-shadow .15s; }
+.vtbtn img, .vtbtn .noimg { display: block; width: 100%; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.5%; object-fit: cover; background: var(--bg2); }
+.vtbtn .noimg { display: grid; place-items: center; font-size: 11px; color: var(--muted); }
+@media (hover: hover) { .vtbtn:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .7); } }
+.vtile.current .vtbtn { box-shadow: 0 0 0 3px var(--gold), 0 8px 22px -8px color-mix(in srgb, var(--gold) 70%, transparent); }
+.vtbtn:disabled { cursor: default; }
+.vtown { position: absolute; top: -6px; right: -5px; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--ok); color: #06210f; font-size: 12px; text-align: center; box-shadow: var(--sh1); }
+.vtqty { position: absolute; top: 6px; left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--gold); color: #241800; font-size: 12px; }
+.vtile .vtprice { position: absolute; left: 5px; bottom: 6px; z-index: 1; }
+.vtile[hidden] { display: none; }
+@media (max-width: 720px) { .vtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; } .vtile .vtprice .ptag { font-size: 10px; padding: 1px 6px; } }
+/* The edit page: picture with its Change version button; the picker opens above the form */
+.ecpic { display: grid; gap: 10px; justify-items: center; align-content: start; }
+dialog.vpickbox { width: min(900px, calc(100vw - 24px)); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 18px; background: var(--raise); color: var(--text); box-shadow: var(--sh3); overflow: auto; }
+dialog.vpickbox[open] { animation: pop .18s var(--ease); }
+dialog.vpickbox::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blur(3px); }
+.vpickbox .vhead { position: sticky; top: 0; z-index: 2; padding: 14px 18px; background: var(--raise); border-bottom: 1px solid var(--line); }
+.vpickbox .vhead .iconbtn { margin-left: auto; }
+.vpickbox .vtiles { margin: 0; padding: 16px 18px 20px; }

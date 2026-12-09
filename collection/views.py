@@ -174,10 +174,17 @@ def copy_edit(request, pk):
         else:
             messages.success(request, f"Updated {name}." if result else f"Removed {name}.")
             return _back(request)
+    from cards.views import VERSIONS_SHOWN, _owned_by_printing
+
+    card = original.printing.card
+    printings = list(card.printings.order_by("-released_at", "set_code", "collector_number")[:VERSIONS_SHOWN])
+    printings.sort(key=lambda p: p.pk != original.printing_id)
     return render(
         request,
         "collection/copy_edit.html",
-        {"copy": copy, "form": form, "next": request.GET.get("next", ""), "binder_names": binder_ops.binder_names(request.user)},
+        {"copy": copy, "form": form, "next": request.GET.get("next", ""), "binder_names": binder_ops.binder_names(request.user),
+         "card": card, "printings": printings, "current": str(original.printing_id), "original": original,
+         "owned": _owned_by_printing(OwnedCopy.objects.filter(owner=request.user, printing__card=card))},
     )
 
 

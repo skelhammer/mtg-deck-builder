@@ -1,0 +1,21 @@
+{% load mtg %}{% comment %}
+Versions of a card as pictures. mode: "post" (each picture switches a deck card or collection copy:
+action, finish, next), "pick" (fills the edit form's version field), or "show" (shows it in the pop-up).
+{% endcomment %}{% url 'cards:panel' card.pk as panel_url %}
+<ul class="vtiles">
+  {% for p in printings %}{% with pk=p.pk|stringformat:"s" n=owned|get_item:p.pk price=p|price_for:finish %}
+  <li class="vtile{% if pk == current %} current{% endif %}" data-vtext="{{ p.set_name|lower }} {{ p.set_code|lower }} {{ p.collector_number }}">
+    {% if mode == "post" %}<form method="post" action="{{ action }}" data-live data-close-modal>{% csrf_token %}<input type="hidden" name="printing" value="{{ p.pk }}"><input type="hidden" name="finish" value="{{ finish }}">{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}{% endif %}
+    <button class="vtbtn" type="{% if mode == 'post' %}submit{% else %}button{% endif %}"
+      {% if mode == "pick" %}data-pick="{{ p.pk }}" data-img="{% card_img p 'normal' 0 %}" data-label="{{ p.set_name }} ({{ p.set_code|upper }} #{{ p.collector_number }})"{% elif mode == "show" %}data-version-show="{{ panel_url }}?printing={{ p.pk }}"{% endif %}
+      {% if pk == current %}aria-current="true"{% if mode == "post" %} disabled{% endif %}{% endif %}
+      title="{{ p.set_name }} · {{ p.set_code|upper }} #{{ p.collector_number }}{% if p.released_at %} · {{ p.released_at|date:'Y' }}{% endif %}" aria-label="{{ p.set_name }} {{ p.set_code|upper }} number {{ p.collector_number }}">
+      {% if p.images %}<img src="{% card_img p 'small' 0 %}" alt="" loading="lazy" width="146" height="204">{% else %}<span class="noimg">{{ p.set_code|upper }} #{{ p.collector_number }}</span>{% endif %}
+      {% if n %}<b class="vtown" title="You own {{ n }} of this version">{{ n }}</b>{% endif %}
+      {% if pk == current and quantity %}<b class="vtqty">×{{ quantity }}</b>{% endif %}
+      {% if price is not None %}<span class="pprice vtprice">{{ price|price_tag:finish }}</span>{% endif %}
+    </button>
+    {% if mode == "post" %}</form>{% endif %}
+  </li>
+  {% endwith %}{% endfor %}
+</ul>
