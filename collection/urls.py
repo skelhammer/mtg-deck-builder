@@ -7,6 +7,7 @@ app_name = "collection"
 urlpatterns = [
     path("", views.collection_list, name="list"),
     path("copy/<int:pk>/", views.copy_edit, name="copy_edit"),
+    path("copy/<int:pk>/version/", views.copy_version, name="copy_version"),
     path("copy/<int:pk>/step/", views.copy_step, name="copy_step"),
     path("copies/", views.copies_bulk, name="copies_bulk"),
     path("binders/new/", views.binder_new, name="binder_new"),

@@ -152,6 +152,13 @@
     const card = b.closest(".mcard"), on = b.getAttribute("aria-pressed") !== "true";
     setFoil(card, on ? b.dataset.foilToggle : "");
   });
+  /* What the pop-up's card is: a deck card (its slot) or a collection copy, for switching versions. */
+  let modalCtx = {};
+  const ctxOf = el => {
+    const w = el && el.closest(".dcw"), deckEl = el && el.closest("#deckView");
+    if (w) return { slot: w.dataset.slot, locked: deckEl && !deckEl.classList.contains("editing") };
+    return el && el.dataset.owned ? { copy: el.dataset.owned } : {};
+  };
   async function openCard(url, foil) {
     if (!modal) return false;
     const slot = $(".mslot", modal);
@@ -162,7 +169,7 @@
       slot.innerHTML = await getPanel(url);
       if (foil) setFoil(slot, foil);
     } catch (e) {
-      slot.innerHTML = '<p class="errbox">Could not load this card. <a href="' + url.replace(/panel\/$/, "") + '">Open its page</a>.</p>';
+      slot.innerHTML = '<p class="errbox">Could not load this card. <a href="' + url.replace(/panel\/(\?.*)?$/, "") + '">Open its page</a>.</p>';
     }
     $(".mbox", modal).focus?.();
     return true;
@@ -181,6 +188,7 @@
     $('[data-modal-step="-1"]', nav).disabled = i === 0;
     $('[data-modal-step="1"]', nav).disabled = i === browse.list.length - 1;
     browse.slot = slotOf(browse.list[i]);
+    modalCtx = ctxOf(browse.list[i]);
     fillDeckBar(browse.list[i]);
     openCard(browse.list[i].dataset.panel, foilOf(browse.list[i]));
   }
@@ -264,6 +272,7 @@
         e.preventDefault(); hidePeek(true);
         if (!(el.matches(".dc") && browseFrom(el))) {
           browse = null;
+          modalCtx = ctxOf(el);
           if (modal) { $(".mnav", modal).hidden = true; fillDeckBar(null); }
           openCard(el.dataset.panel, foilOf(el));
         }
@@ -310,6 +319,53 @@
     $$(input.dataset.filter).forEach(el => el.classList.toggle("findoff", !!q && !(el.dataset.find || "").includes(q)));
   });
 
+  /* ---- versions: every printing of the pop-up's card; for a deck card or a collection copy,
+     tapping Normal or Foil on one switches it there ---- */
+  async function showVersions(btn, keepScroll) {
+    const box = btn.closest(".mslot") || btn.closest("main"), card = btn.closest(".mcard");
+    const old = box && $(".mversions", box);
+    if (old && !keepScroll) { old.remove(); btn.setAttribute("aria-expanded", "false"); return; }
+    const q = new URLSearchParams({ shown: btn.dataset.shown || "", next: location.pathname + location.search });
+    if (box.matches(".mslot") && modalCtx.slot) { q.set("slot", modalCtx.slot); if (modalCtx.locked) q.set("locked", "1"); }
+    else if (box.matches(".mslot") && modalCtx.copy) q.set("copy", modalCtx.copy);
+    btn.classList.add("busy");
+    try {
+      const r = await fetch(btn.dataset.versions + "?" + q, { headers: { "X-Requested-With": "fetch" } });
+      if (!r.ok) throw new Error(r.status);
+      const t = document.createElement("div");
+      t.innerHTML = await r.text();
+      const list = t.firstElementChild;
+      if (old) old.replaceWith(list); else card.after(list);
+      btn.setAttribute("aria-expanded", "true");
+      if (!keepScroll) list.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "start" });
+    } catch (err) { toast("Couldn't load the versions"); }
+    finally { btn.classList.remove("busy"); }
+  }
+  document.addEventListener("click", async e => {
+    const v = e.target.closest && e.target.closest("[data-versions]");
+    if (v) { showVersions(v); return; }
+    const show = e.target.closest && e.target.closest("[data-version-show]");
+    if (!show || !modal || !show.closest(".mslot")) return;
+    const slot = $(".mslot", modal);
+    try {
+      const t = document.createElement("div");
+      t.innerHTML = await getPanel(show.dataset.versionShow);
+      const fresh = t.querySelector(".mcard");
+      if (!fresh) return;
+      $(".mcard", slot).replaceWith(fresh);
+      $$(".vrow.current", slot).forEach(r => r.classList.remove("current"));
+      show.closest(".vrow").classList.add("current");
+      const btn = $("[data-versions]", fresh);
+      if (btn) btn.setAttribute("aria-expanded", "true");
+      $(".mbox", modal).scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" });
+    } catch (err) { toast("Couldn't load that version"); }
+  });
+  document.addEventListener("input", e => {
+    if (!e.target.matches("[data-vfilter]")) return;
+    const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+    $$(".vrow", e.target.closest(".mversions")).forEach(r => { r.hidden = !words.every(w => r.dataset.vtext.includes(w)); });
+  });
+
   /* ---- editing in place: forms marked data-live post in the background and swap in the new page ---- */
   let liveBusy = false;
   document.addEventListener("submit", async e => {
@@ -340,7 +396,7 @@
       if (r.url !== location.href) history.pushState(null, "", r.url);
       scrollTo(0, samePage ? y : 0);
       wire(next);
-      refreshBrowse();
+      if (form.hasAttribute("data-close-modal")) closeCard(); else refreshBrowse();
       if (refocus) {
         const again = [...$$("form", next)].find(f => f.getAttribute("action") === action);
         const field = again && again.querySelector(`[name="${refocus}"]`);

@@ -181,6 +181,25 @@ def copy_edit(request, pk):
     )
 
 
+@require_POST
+def copy_version(request, pk):
+    """Switch a collection copy to another version of the same card (merging with a matching row)."""
+    from .deck_views import fit_finish
+
+    copy = get_object_or_404(OwnedCopy.objects.select_related("printing__card"), pk=pk, owner=request.user)
+    printing = get_object_or_404(Printing, pk=request.POST.get("printing"), card=copy.printing.card)
+    try:
+        binder_ops.update_copy(
+            copy, printing_id=printing.pk, quantity=copy.quantity, condition=copy.condition,
+            finish=fit_finish(request.POST.get("finish") or copy.finish, printing), language=copy.language, location=copy.location,
+        )
+    except binder_ops.BinderError as e:
+        messages.error(request, str(e))
+    else:
+        messages.success(request, f"{printing.card.name}: now {printing.set_code.upper()} #{printing.collector_number}.")
+    return _back(request)
+
+
 def _back(request, fallback=None):
     """Return to the page the form came from (a local path), else ``fallback`` or the collection."""
     nxt = request.POST.get("next") or request.GET.get("next") or ""

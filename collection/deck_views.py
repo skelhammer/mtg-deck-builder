@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 
-from cards.models import COLORS, Card
+from cards.models import COLORS, Card, Printing
 from cards.templatetags.mtg import card_img
 
 from . import decklist, history, importing, ownership, rules
@@ -580,6 +580,28 @@ def _back(request, deck):
     if request.POST.get("next") == "view":
         return redirect("decks:view", pk=deck.pk)
     return redirect("decks:edit", pk=deck.pk)
+
+
+def fit_finish(finish, printing):
+    """Keep a copy's finish if the new version comes in it, else its plain (or only) finish."""
+    if finish not in Finish.values:
+        finish = Finish.NONFOIL
+    if not printing.finishes or finish in printing.finishes:
+        return finish
+    return "nonfoil" if "nonfoil" in printing.finishes else printing.finishes[0]
+
+
+@require_POST
+def slot_version(request, pk, slot_pk):
+    """Switch a deck card to another version (printing) of the same card."""
+    deck = _get_deck(request, pk)
+    slot = get_object_or_404(DeckSlot.all_objects.select_related("card"), pk=slot_pk, deck=deck)
+    printing = get_object_or_404(Printing, pk=request.POST.get("printing"), card=slot.card)
+    slot.preferred_printing = printing
+    slot.finish = fit_finish(request.POST.get("finish") or slot.finish, printing)
+    slot.save(update_fields=["preferred_printing", "finish"])
+    messages.success(request, f"{slot.card.name}: now {printing.set_code.upper()} #{printing.collector_number}.")
+    return _back(request, deck)
 
 
 @require_POST

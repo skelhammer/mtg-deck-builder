@@ -1,0 +1,34 @@
+{% load mtg %}{% url 'cards:panel' card.pk as panel_url %}
+<section class="mversions" aria-label="Versions of {{ card.name }}">
+  <header class="vhead">
+    <h3>{{ total }} version{{ total|pluralize }}</h3>
+    <input type="search" class="vfilter" data-vfilter placeholder="Filter sets" aria-label="Filter versions by set">
+  </header>
+  <p class="note">{% if pick %}{% if slot %}Tap Normal or Foil on the version this deck card should be.{% else %}Tap Normal or Foil on the version you really have: your copy switches to it.{% endif %}{% elif locked %}Unlock the deck to switch this card's version. Tap a picture to look at it.{% else %}Tap a picture to look at it.{% endif %}{% if total > printings|length %} Showing the newest {{ printings|length }}.{% endif %}</p>
+  <ul class="vlist">
+    {% for p in printings %}{% with pk=p.pk|stringformat:"s" n=owned|get_item:p.pk %}
+    <li class="vrow{% if pk == current %} current{% endif %}" data-vtext="{{ p.set_name|lower }} {{ p.set_code|lower }} {{ p.collector_number }}">
+      <button class="vimg" type="button" data-version-show="{{ panel_url }}?printing={{ p.pk }}" title="Look at {{ p.set_code|upper }} #{{ p.collector_number }}">
+        {% if p.images %}<img src="{% card_img p 'small' 0 %}" alt="" loading="lazy" width="146" height="204">{% else %}<span class="noimg">{{ p.set_code|upper }}</span>{% endif %}
+        <b class="vnum">#{{ p.collector_number }}</b>
+      </button>
+      <div class="vbody">
+        <div class="vset"><img class="seticon" src="{% url 'cards:set_icon' p.set_code %}" alt="" width="18" height="18" loading="lazy"><b>{{ p.set_name }} ({{ p.set_code|upper }})</b>{% if p.released_at %}<small>{{ p.released_at|date:"Y" }}</small>{% endif %}{% if p.lang != "en" %}<small>{{ p.lang|upper }}</small>{% endif %}{% if n %}<span class="vown" title="You own {{ n }} of this version">you own {{ n }}</span>{% endif %}</div>
+        <div class="vfins">
+          {% for f in p.finishes %}{% with price=p|price_for:f %}
+          {% if pick %}
+          <form method="post" action="{% if slot %}{% url 'decks:slot_version' slot.deck_id slot.pk %}{% else %}{% url 'collection:copy_version' copy.pk %}{% endif %}" data-live data-close-modal>{% csrf_token %}
+            <input type="hidden" name="printing" value="{{ p.pk }}"><input type="hidden" name="finish" value="{{ f }}">{% if slot %}<input type="hidden" name="next" value="view">{% elif next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <button class="vfin f-{{ f }}{% if pk == current and f == current_finish %} on{% endif %}" type="submit"{% if pk == current and f == current_finish %} disabled aria-current="true"{% endif %}>
+          {% else %}<span class="vfin f-{{ f }}{% if pk == current and f == current_finish %} on{% endif %}">{% endif %}
+              <span class="vflabel">{% if f == "nonfoil" %}Normal{% elif f == "foil" %}Foil{% else %}Etched{% endif %}</span>
+              {% if pick %}<span class="vcount">{% if pk == current and f == current_finish %}{{ quantity }}{% else %}0{% endif %}</span>{% endif %}
+              <span class="vprice">{% if price is not None %}{{ price|price_tag }}{% else %}<small>no price</small>{% endif %}</span>
+          {% if pick %}</button></form>{% else %}</span>{% endif %}
+          {% endwith %}{% empty %}<span class="muted small">No finishes listed</span>{% endfor %}
+        </div>
+      </div>
+    </li>
+    {% endwith %}{% endfor %}
+  </ul>
+</section>

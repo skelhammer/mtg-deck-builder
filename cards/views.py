@@ -147,6 +147,9 @@ def _owned_by_printing(owned):
 def card_context(request, card):
     printings = list(card.printings.order_by("-released_at", "set_code"))
     printing = card.default_printing or (printings[0] if printings else None)
+    shown = request.GET.get("printing")  # a particular version: the one in your deck or binder
+    if shown:
+        printing = next((p for p in printings if str(p.pk) == shown), printing)
     owned = list(
         OwnedCopy.objects.filter(owner=request.user, printing__card=card)
         .select_related("printing")
@@ -212,6 +215,38 @@ def panel(request, oracle_id):
     """The card panel alone, for the pop-up a card row opens."""
     card = get_object_or_404(Card.objects.select_related("default_printing"), pk=oracle_id)
     return render(request, "cards/_panel_modal.html", card_context(request, card))
+
+
+VERSIONS_SHOWN = 400  # basic lands have over a thousand printings
+
+
+def versions(request, oracle_id):
+    """Every printing of a card as pictures, for the pop-up. Given a deck card (slot) or a
+    collection copy (copy), each picture switches that one to the version; otherwise it shows it."""
+    card = get_object_or_404(Card, pk=oracle_id)
+    printings = list(card.printings.order_by("-released_at", "set_code", "collector_number")[:VERSIONS_SHOWN])
+    slot = copy = None
+    if request.GET.get("slot", "").isdigit():
+        slot = DeckSlot.all_objects.filter(pk=request.GET["slot"], deck__owner=request.user, card=card).select_related("deck").first()
+    elif request.GET.get("copy", "").isdigit():
+        copy = OwnedCopy.objects.filter(pk=request.GET["copy"], owner=request.user, printing__card=card).first()
+    owned = _owned_by_printing(OwnedCopy.objects.filter(owner=request.user, printing__card=card))
+    locked = bool(slot) and request.GET.get("locked") == "1"
+    mine = slot or copy
+    if slot:
+        current = str(slot.preferred_printing_id or card.default_printing_id)
+    elif copy:
+        current = str(copy.printing_id)
+    else:
+        current = request.GET.get("shown") or str(card.default_printing_id)
+    printings.sort(key=lambda p: str(p.pk) != current)  # yours (or the one showing) first; the rest newest first
+    nxt = request.GET.get("next", "")
+    return render(request, "cards/_versions.html", {
+        "card": card, "printings": printings, "total": card.printings.count(), "slot": slot, "copy": copy,
+        "pick": bool(mine) and not locked, "locked": locked, "current": current,
+        "current_finish": mine.finish if mine else "", "quantity": mine.quantity if mine else 0, "owned": owned,
+        "next": nxt if nxt.startswith("/") and not nxt.startswith("//") else "",
+    })
 
 
 SIZES = {"small", "normal", "large", "art_crop"}

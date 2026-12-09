@@ -13,6 +13,7 @@
       {% if image_count %}{% if "foil" in printing.finishes %}<button type="button" class="chip foiltoggle" data-foil-toggle="foil" aria-pressed="false" title="See this card as a foil">✦ Foil</button>{% elif "etched" in printing.finishes %}<button type="button" class="chip foiltoggle" data-foil-toggle="etched" aria-pressed="false" title="See this card as an etched foil">✦ Etched</button>{% endif %}{% endif %}{% endif %}
       {% if owned_total %}<span class="badge own">you own {{ owned_total }}</span>{% else %}<span class="badge">not owned</span>{% endif %}
       {% if cheapest is not None %}<span class="chip" title="Cheapest retail price of any printing">from {{ cheapest|usd }}</span>{% endif %}
+      {% if printings|length > 1 %}<button type="button" class="chip vbtn" data-versions="{% url 'cards:versions' card.pk %}" data-shown="{{ printing.pk }}" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/></svg>{{ printings|length }} versions</button>{% endif %}
       {% if card.is_game_changer %}<span class="badge gc" title="On the Commander Game Changers list">Game Changer</span>{% endif %}
       {% if card.is_reserved %}<span class="badge">Reserved List</span>{% endif %}
     </div>

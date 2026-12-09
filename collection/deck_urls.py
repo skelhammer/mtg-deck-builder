@@ -35,5 +35,6 @@ urlpatterns = [
     path("<int:pk>/slots/<int:slot_pk>/step/", views.slot_step, name="slot_step"),
     path("<int:pk>/slots/<int:slot_pk>/remove/", views.slot_remove, name="slot_remove"),
     path("<int:pk>/slots/<int:slot_pk>/tags/", views.slot_tags, name="slot_tags"),
+    path("<int:pk>/slots/<int:slot_pk>/version/", views.slot_version, name="slot_version"),
     path("<int:pk>/slots/bulk/", views.slots_bulk, name="slots_bulk"),
 ]
