@@ -6,7 +6,7 @@
 <div class="pagehead">
   <div>
     <h1>{{ deck.name }}</h1>
-    <p class="muted">{{ deck.format.name }} · <b>{{ total }}</b>{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards{% if deck.source_binder %} · binder “<a href="{% url 'collection:list' %}?location={{ deck.source_binder|urlencode }}">{{ deck.source_binder }}</a>”{% endif %}</p>
+    <p class="muted">{{ deck.format.name }} · <b>{{ total }}</b>{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards{% if deck.source_binder %} · <a href="{% url 'collection:list' %}?location={{ deck.source_binder|urlencode }}">its cards in your collection</a>{% endif %}</p>
   </div>
   <div class="actions">
     <a class="btn" href="{% url 'decks:paste' %}?deck={{ deck.pk }}">Paste a list</a>

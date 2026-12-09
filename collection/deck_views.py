@@ -20,6 +20,7 @@ from .grade import grade as deck_grade
 from .mana import mana_check
 from .roles import ANSWERS, BY_KEY, ROLES, SHOWN, card_roles
 from . import ai, arena, deck_page
+from . import binders as binder_ops
 from .forms import AddSlotForm, DeckForm, PasteDeckForm, SlotForm
 from .models import Deck, DeckSlot, Finish, FormatProfile, OwnedCopy
 
@@ -219,6 +220,9 @@ def deck_settings(request, pk):
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Deck settings saved.")
+        problem = binder_ops.sync_deck_place(deck)  # a deck made from a binder: its cards' place gets the new name
+        if problem:
+            messages.warning(request, problem)
         return redirect("decks:view", pk=deck.pk)
     return render(request, "decks/form.html", {"form": form, "title": f"{deck.name}: settings", "deck": deck, "folder_names": folder_names(request.user)})
 

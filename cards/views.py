@@ -170,6 +170,7 @@ def card_context(request, card):
         "tags": OracleTag.objects.filter(cardtag__card=card).order_by("slug"),
         "rulings": list(card.rulings.all()),
         "decks": card.deck_slots.filter(deck__owner=request.user).select_related("deck"),
+        "deck_places": {d.source_binder: d for d in Deck.objects.filter(owner=request.user).exclude(source_binder="")},
         "wishlist_names": list(request.user.wishlists.values_list("name", flat=True)),
         "arena_count": owned_on_arena(request.user, card) if card.arena_rarity else 0,
         # Counts only: other players' lists stay theirs.

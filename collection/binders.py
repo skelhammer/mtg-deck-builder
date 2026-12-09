@@ -32,6 +32,30 @@ def binder_names(owner):
     return list(OwnedCopy.objects.filter(owner=owner).order_by("location").values_list("location", flat=True).distinct())
 
 
+def deck_places(owner):
+    """{location: deck} for the places in the collection that are decks (a deck box, not a binder)."""
+    return {d.source_binder: d for d in Deck.objects.filter(owner=owner).exclude(source_binder="")}
+
+
+def sync_deck_place(deck):
+    """After a deck is renamed: give its place in the collection the same name.
+
+    Returns why it couldn't (another binder already has that name), else None."""
+    old = deck.source_binder
+    if not old or old == deck.name:
+        return None
+    try:
+        new = clean_name(deck.name)
+    except BinderError:
+        return f"The deck's cards keep the place name “{old}”: binder names can be at most {MAX_NAME} characters."
+    if new != old and OwnedCopy.objects.filter(owner=deck.owner, location=new).exists():
+        return f"Your collection already has a binder called “{new}”, so the deck's cards keep the place name “{old}”."
+    OwnedCopy.objects.filter(owner=deck.owner, location=old).update(location=new)
+    deck.source_binder = new
+    deck.save(update_fields=["source_binder"])
+    return None
+
+
 def linked_deck(owner, location):
     if not location:
         return None
@@ -198,9 +222,13 @@ def rename_binder(owner, old, new):
     for c in copies:
         _put(owner, c.printing_id, c.condition, c.finish, c.language, new, c.quantity)
         c.delete()
-    if old_deck:
+    if old_deck:  # the deck and its place share a name: renaming one renames the other
         old_deck.source_binder = new
-        old_deck.save(update_fields=["source_binder"])
+        fields = ["source_binder"]
+        if not Deck.objects.filter(owner=owner, name__iexact=new).exclude(pk=old_deck.pk).exists():
+            old_deck.name = new
+            fields.append("name")
+        old_deck.save(update_fields=fields)
     return len(copies)
 
 

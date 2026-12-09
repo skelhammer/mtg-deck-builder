@@ -26,7 +26,7 @@
       <span class="body">
         <strong><span>{% if r.deck.on_arena %}<span class="badge arena">Arena</span> {% endif %}{{ r.deck.name }}</span><span class="pips">{% for c in r.identity %}{{ c|pip }}{% endfor %}</span></strong>
         <span class="muted small">{% for c in r.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}No commander set{% endfor %}</span>
-        <span class="small">{{ r.deck.cards|default:0 }} cards · {% if r.check.legal %}<span class="ok">legal</span>{% else %}<span class="bad" title="{% for p in r.check.problems %}{% if p.level == 'bad' %}{{ p.text }}. {% endif %}{% endfor %}">not legal yet</span>{% endif %}{% if r.deck.target_bracket %} · Bracket {{ r.deck.target_bracket }}{% elif r.check.bracket %} · <span class="muted">looks like bracket {{ r.check.bracket.label }}</span>{% endif %}{% if r.warnings %} · <span class="warn">{{ r.warnings }} short</span>{% endif %}{% if r.deck.source_binder %} · <span class="muted">from {{ r.deck.source_binder }}</span>{% endif %}</span>
+        <span class="small">{{ r.deck.cards|default:0 }} cards · {% if r.check.legal %}<span class="ok">legal</span>{% else %}<span class="bad" title="{% for p in r.check.problems %}{% if p.level == 'bad' %}{{ p.text }}. {% endif %}{% endfor %}">not legal yet</span>{% endif %}{% if r.deck.target_bracket %} · Bracket {{ r.deck.target_bracket }}{% elif r.check.bracket %} · <span class="muted">looks like bracket {{ r.check.bracket.label }}</span>{% endif %}{% if r.warnings %} · <span class="warn">{{ r.warnings }} short</span>{% endif %}{% if r.deck.source_binder %} · <span class="muted" title="Its cards are in your collection">in collection</span>{% endif %}</span>
       </span>
     </a>
   </li>

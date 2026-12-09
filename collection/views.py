@@ -141,6 +141,10 @@ def collection_list(request):
             "binders": binders,
             "ring": ring,
             "binder_deck": _binder_deck(owner, params.get("location", "")),
+            "deck_places": binder_ops.deck_places(owner),
+            "place_kinds": [{"title": "Binders", "items": [b for b in binders if not b["deck"]]},
+                            {"title": "Decks", "items": [b for b in binders if b["deck"]]}] if any(b["deck"] for b in binders) else
+                           [{"title": "", "items": binders}],
             "binder_names": binder_ops.binder_names(owner),
             "binder": params.get("location", ""),
             "formats": FormatProfile.objects.all(),
@@ -183,6 +187,7 @@ def copy_edit(request, pk):
         request,
         "collection/copy_edit.html",
         {"copy": copy, "form": form, "next": request.GET.get("next", ""), "binder_names": binder_ops.binder_names(request.user),
+         "deck_places": binder_ops.deck_places(request.user),
          "card": card, "printings": printings, "current": str(original.printing_id), "original": original,
          "owned": _owned_by_printing(OwnedCopy.objects.filter(owner=request.user, printing__card=card))},
     )

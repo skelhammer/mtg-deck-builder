@@ -25,7 +25,7 @@ class OwnedCopyForm(forms.ModelForm):
         model = OwnedCopy
         fields = ["printing", "quantity", "condition", "finish", "language", "location"]
         widgets = {"quantity": forms.NumberInput(attrs={"min": 0}), "printing": forms.HiddenInput}
-        labels = {"location": "Binder", "printing": "Version"}
+        labels = {"location": "Binder or deck", "printing": "Version"}
         help_texts = {"quantity": "Set to 0 to remove these copies."}
 
     quantity = forms.IntegerField(min_value=0)

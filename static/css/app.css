@@ -1568,3 +1568,10 @@ dialog.vpickbox::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blu
 .vpickbox .vhead { position: sticky; top: 0; z-index: 2; padding: 14px 18px; background: var(--raise); border-bottom: 1px solid var(--line); }
 .vpickbox .vhead .iconbtn { margin-left: auto; }
 .vpickbox .vtiles { margin: 0; padding: 16px 18px 20px; }
+
+/* Places in the collection: binders, and decks (a deck's cards in their box) */
+.placehead { margin: 4px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.places { display: grid; gap: 6px; align-content: start; width: 100%; }
+.kindchip { display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; letter-spacing: .02em; vertical-align: middle; color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent); }
+.wheredeck { display: inline-flex; align-items: center; gap: 4px; }
+.wheredeck svg { width: 13px; height: 13px; flex: none; }

@@ -1,6 +1,7 @@
-<select name="to" aria-label="Binder to move to" data-newname>
+{% load mtg %}<select name="to" aria-label="Binder or deck to move to" data-newname>
   <option value="">Choose a binder…</option>
-  {% for b in binder_names %}{% if b|default:"-" != exclude %}<option value="{{ b|default:'-' }}">{{ b|default:"No binder" }}</option>{% endif %}{% endfor %}
+  {% for b in binder_names %}{% if b|default:"-" != exclude and not deck_places|get_item:b %}<option value="{{ b|default:'-' }}">{{ b|default:"No binder" }}</option>{% endif %}{% endfor %}
+  {% if deck_places %}<optgroup label="Decks (the cards join the deck)">{% for loc, d in deck_places.items %}{% if loc != exclude %}<option value="{{ loc }}">{{ d.name }}</option>{% endif %}{% endfor %}</optgroup>{% endif %}
   <option value="__new__">New binder…</option>
 </select>
 <input type="text" name="to_new" maxlength="100" placeholder="New binder name" aria-label="New binder name" class="newname" autocomplete="off">

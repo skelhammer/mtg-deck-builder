@@ -1,0 +1,1 @@
+{% load mtg %}{% with d=deck_places|get_item:loc %}{% if d %}<span class="wheredeck" title="In the deck {{ d.name }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="3" width="13" height="17" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/></svg>{{ d.name }}</span>{% else %}{{ loc }}{% endif %}{% endwith %}
