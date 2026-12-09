@@ -20,7 +20,7 @@
   {% for p in printings %}{% url 'cards:detail' p.card_id as u %}
   <li class="{% if not p.have %}missing{% endif %}">
     <a href="{{ u }}" title="{{ p.card.name }}" data-panel="{{ u }}panel/">{% card_img p "normal" as src %}{% if src %}<img src="{{ src }}" alt="{{ p.card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ p.card.name }}</span>{% endif %}</a>
-    {% if p.price_retail is not None %}<span class="pprice">{{ p.price_retail|usd }}</span>{% endif %}
+    {% if p.price_retail is not None %}<span class="pprice">{{ p.price_retail|price_tag }}</span>{% endif %}
     {% if p.qty %}<b class="pown" title="You own {{ p.qty }}">{{ p.qty }}</b>{% endif %}
     <span class="cap">#{{ p.collector_number }} {{ p.card.name }}</span>
   </li>

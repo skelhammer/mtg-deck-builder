@@ -67,6 +67,18 @@ def usd(value):
     return "—" if value is None else f"${value:,.2f}"
 
 
+@register.filter
+def price_tag(value, finish="nonfoil"):
+    """The price label on a card picture: a dimmed $, and a class for how pricey it is
+    (pt-low under $1, pt-mid under $10, pt-high under $50, pt-top from $50) and for foil."""
+    if value is None:
+        return ""
+    tier = "low" if value < 1 else "mid" if value < 10 else "high" if value < 50 else "top"
+    foil = finish and finish != "nonfoil"
+    chip = f'<i class="fchip" title="{escape(finish.capitalize())}">F</i>' if foil else ""
+    return mark_safe(f'{chip}<span class="ptag pt-{tier}{" foil" if foil else ""}"><i class="cur">$</i>{value:,.2f}</span>')
+
+
 @register.simple_tag
 def card_img(printing, size="normal", face=0):
     from django.urls import reverse

@@ -139,7 +139,7 @@
       {% if c.printing.images %}{% card_img c.printing "normal" 0 as src %}<img src="{{ src }}" alt="{{ c.printing.card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ c.printing.card.name }}</span>{% endif %}
     </a>
     {% if c.quantity > 1 %}<b class="pqty">×{{ c.quantity }}</b>{% endif %}
-    {% if c.unit_price is not None %}<span class="pprice{% if c.finish != 'nonfoil' %} foil{% endif %}">{% if c.finish != "nonfoil" %}F {% endif %}{{ c.unit_price|usd }}</span>{% endif %}
+    {% if c.unit_price is not None %}<span class="pprice">{{ c.unit_price|price_tag:c.finish }}</span>{% endif %}
     <span class="cap"><a href="{% url 'collection:copy_edit' c.pk %}?next={{ here|urlencode }}">{{ c.printing.set_code|upper }} #{{ c.printing.collector_number }} · {{ c.condition }}</a>{% if c.location and not binder %} · {{ c.location }}{% endif %}</span>
   </li>
   {% endfor %}

@@ -26,7 +26,7 @@
       {% if r.shown and r.shown.images %}{% card_img r.shown "normal" 0 as src %}<img src="{{ src }}" alt="{{ r.card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ r.card.name }}</span>{% endif %}
     </a>
     {% if r.quantity > 1 %}<b class="pqty">×{{ r.quantity }}</b>{% endif %}
-    {% if r.price is not None %}<span class="pprice{% if r.finish != 'nonfoil' %} foil{% endif %}">{% if r.finish != "nonfoil" %}F {% endif %}{{ r.price|usd }}</span>{% endif %}
+    {% if r.price is not None %}<span class="pprice">{{ r.price|price_tag:r.finish }}</span>{% endif %}
     <span class="cap">{% if r.shown %}{{ r.shown.set_code|upper }} #{{ r.shown.collector_number }} · {% endif %}{% if r.own >= r.quantity %}<span class="ok">you own {{ r.own }}</span>{% elif r.own %}<span class="warn">you own {{ r.own }}</span>{% else %}<span class="bad">not owned</span>{% endif %}</span>
   </li>
   {% endfor %}

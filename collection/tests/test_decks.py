@@ -250,7 +250,7 @@ class CollectionPageTests(DeckTestBase):
         self.assertContains(filtered, "All binders")
         grid = self.client.get(reverse("collection:list"), {"view": "grid"})
         self.assertContains(grid, 'class="cardgrid"')
-        self.assertContains(grid, 'class="pprice foil"')
+        self.assertContains(grid, 'class="ptag pt-mid foil"')
 
     def test_other_users_copies_are_hidden(self):
         theirs = self.own(self.rock, user=self.other)
